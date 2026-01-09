@@ -1,0 +1,15 @@
+node_modules
+.nx
+dist
+.next
+.git
+.gitignore
+README.md
+AGENTS.md
+CLAUDE.md
+.vscode
+.claude
+*.md
+.DS_Store
+apps/*/dist
+apps/*/.next
