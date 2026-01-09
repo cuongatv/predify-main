@@ -3,7 +3,17 @@
   "version": "0.0.1",
   "private": true,
   "nx": {
-    "name": "web"
+    "name": "web",
+    "targets": {
+      "docker:run": {
+        "options": {
+          "args": [
+            "-p",
+            "3001:3000"
+          ]
+        }
+      }
+    }
   },
   "dependencies": {
     "next": "~16.0.1",
