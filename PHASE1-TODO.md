@@ -180,8 +180,160 @@
 
 ## Frontend Pages (Mobile-First)
 
-- [ ] Market index page (listing all markets)
-- [ ] Contract detail page (individual contract view with charts)
+### Project Setup & Dependencies
+- [ ] Verify Next.js App Router setup in `apps/web/`
+- [ ] Verify shadcn/ui components installed
+- [ ] Verify Tailwind CSS configured with mobile-first breakpoints
+- [ ] Install TanStack Query (React Query) for data fetching
+- [ ] Install Zustand for state management
+- [ ] Install Recharts for chart visualization
+- [ ] Verify Lucide React for icons
+
+### Shared Components & Layout
+- [ ] Create `apps/web/src/components/layout/` directory
+- [ ] Create `Header.tsx` component (mobile-first)
+  - Logo/brand
+  - Navigation menu (hamburger on mobile)
+  - Search functionality (optional Phase 1)
+- [ ] Create `Footer.tsx` component
+- [ ] Create `Layout.tsx` wrapper component
+- [ ] Create `apps/web/src/components/ui/` for shared UI components
+- [ ] Create `Card.tsx` component for market cards (shadcn/ui)
+- [ ] Create `Badge.tsx` for platform/category badges
+- [ ] Create `Skeleton.tsx` for loading states
+
+### Market Index Page - /markets
+- [ ] Create `apps/web/src/app/markets/page.tsx`
+- [ ] Implement responsive layout (mobile-first: 320px-768px)
+  - Single column on mobile
+  - 2 columns on tablet (768px+)
+  - 3 columns on desktop (1024px+)
+
+#### Data Fetching & State
+- [ ] Create `apps/web/src/hooks/useMarkets.ts` hook
+  - Use TanStack Query to fetch from `/api/markets`
+  - Implement pagination logic
+  - Handle loading and error states
+- [ ] Create Zustand store for filter state
+  - Platform filter (all/polymarket/kalshi)
+  - Category filter
+  - Sort options (volume, activity, date)
+
+#### UI Components
+- [ ] Create `MarketCard.tsx` component
+  - Market title/question (truncated on mobile)
+  - Current price/probability display
+  - Volume indicator
+  - Platform badge (Polymarket/Kalshi)
+  - Category badge
+  - Tap/click to navigate to detail
+- [ ] Create `MarketFilters.tsx` component (mobile-optimized)
+  - Platform filter buttons/chips
+  - Category dropdown/sheet on mobile
+  - Sort dropdown
+- [ ] Create `MarketList.tsx` container component
+  - Render market cards in grid
+  - Handle empty states
+  - Show loading skeletons
+
+#### Mobile-First Styling
+- [ ] Implement touch-friendly tap targets (min 44x44px)
+- [ ] Add proper spacing for mobile readability
+- [ ] Use responsive typography (text-sm on mobile, text-base on desktop)
+- [ ] Test on mobile viewport (320px, 375px, 414px)
+- [ ] Test on tablet viewport (768px, 1024px)
+- [ ] Optimize for thumb navigation zones
+
+#### Functionality
+- [ ] Implement infinite scroll or pagination
+- [ ] Add pull-to-refresh on mobile (optional)
+- [ ] Add filter chips to show active filters
+- [ ] Add loading states with skeletons
+- [ ] Add error boundary for failed requests
+- [ ] Test with empty state (no markets)
+
+### Market Detail Page - /markets/[id]
+- [ ] Create `apps/web/src/app/markets/[id]/page.tsx`
+- [ ] Implement mobile-first layout
+  - Stacked sections on mobile
+  - Sidebar layout on desktop (optional Phase 1)
+
+#### Data Fetching
+- [ ] Create `apps/web/src/hooks/useMarket.ts` hook
+  - Fetch from `/api/markets/:id`
+  - Handle loading and error states
+- [ ] Create `apps/web/src/hooks/useMarketHistory.ts` hook
+  - Fetch from `/api/markets/:id/history`
+  - Support different time ranges (24h, 7d, 30d)
+
+#### UI Components - Market Header
+- [ ] Create `MarketHeader.tsx` component
+  - Back button (mobile)
+  - Market question/title (multi-line on mobile)
+  - Platform and category badges
+  - Share button (optional)
+
+#### UI Components - Price Display
+- [ ] Create `PriceCard.tsx` component
+  - Current probability/price (large, prominent)
+  - Price change indicator (+/- with color)
+  - Volume display
+  - Liquidity display
+
+#### UI Components - Chart
+- [ ] Create `PriceChart.tsx` component using Recharts
+  - Responsive chart sizing (full-width on mobile)
+  - Time range selector (24h, 7d, 30d, All)
+  - Touch-friendly chart interactions
+  - Tooltips on hover/touch
+  - Loading skeleton
+- [ ] Implement chart data transformation
+  - Format timestamps for x-axis
+  - Format prices/probabilities for y-axis
+  - Handle empty data states
+
+#### UI Components - Market Info
+- [ ] Create `MarketInfo.tsx` component
+  - Market description (expandable on mobile)
+  - Resolution criteria
+  - End date/deadline
+  - Trading volume stats
+  - Platform link (external)
+
+#### Mobile-First Styling
+- [ ] Implement swipeable tabs for different sections (optional)
+- [ ] Use collapsible sections to save space on mobile
+- [ ] Ensure chart is scrollable/zoomable on mobile
+- [ ] Test touch interactions (tap, swipe, pinch)
+- [ ] Optimize chart performance on mobile devices
+
+#### Functionality
+- [ ] Implement time range selector for chart
+- [ ] Add refresh button to reload data
+- [ ] Handle 404 for invalid market IDs
+- [ ] Add meta tags for SEO and social sharing
+- [ ] Test with various market data scenarios
+
+### Shared Utilities
+- [ ] Create `apps/web/src/utils/format.ts`
+  - `formatPrice()` - format prices/probabilities
+  - `formatVolume()` - format large numbers (1K, 1M)
+  - `formatDate()` - format timestamps
+  - `formatPercentageChange()` - format +/- changes
+- [ ] Create `apps/web/src/utils/api.ts`
+  - API base URL configuration
+  - Error handling utilities
+  - Request/response interceptors (if needed)
+
+### Testing & Optimization
+- [ ] Test on real mobile devices (iOS and Android)
+- [ ] Test on various screen sizes (320px to 1920px)
+- [ ] Verify touch targets meet accessibility guidelines
+- [ ] Test with slow 3G network (throttling)
+- [ ] Optimize images and assets for mobile
+- [ ] Test loading states and error states
+- [ ] Verify keyboard navigation works (accessibility)
+- [ ] Test with screen readers (basic accessibility)
 
 ## Database
 
