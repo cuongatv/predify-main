@@ -12,7 +12,7 @@ Monorepo for Predify prediction market aggregation platform. Aggregates predicti
 - **Runtime**: Bun (JavaScript runtime and package manager)
 - **Monorepo**: Nx.js
 - **Frontend**: Next.js (App Router) + shadcn/ui + Tailwind CSS
-- **Backend**: NestJS + Drizzle ORM
+- **Backend**: NestJS + Drizzle ORM + Zod (validation)
 - **Database**: PostgreSQL with full-text search
 - **Container**: Bun Docker container
 - **State Management**: React Context + Zustand
@@ -45,6 +45,13 @@ predify/
 - Touch-friendly UI elements
 - Optimized performance for mobile devices
 - Responsive breakpoints: mobile → tablet → desktop
+
+**Figma Design System** 🎨
+
+- Figma design is built on top of **shadcn/ui** component library
+- Use shadcn/ui components as the base, customize with Figma design tokens
+- Extract colors, typography, and spacing from Figma to extend Tailwind config
+- Maintain consistency between Figma designs and implemented components
 
 ---
 
@@ -129,11 +136,34 @@ bun nx generate             # Run Nx generators
 
 ### Backend (NestJS)
 
-- Modules: `apps/api/src/modules/`
-- DTOs: `apps/api/src/dto/`
-- Entities: `apps/api/src/entities/`
-- Services: `apps/api/src/services/`
-- Controllers: `apps/api/src/controllers/`
+Use Nx generators to create NestJS resources:
+
+```bash
+# Generate a complete resource (module, controller, service, DTOs, entities)
+bun nx g @nx/nest:resource <name> --project=api
+
+# Generate individual components
+bun nx g @nx/nest:module <name> --project=api
+bun nx g @nx/nest:controller <name> --project=api
+bun nx g @nx/nest:service <name> --project=api
+```
+
+Generated resource structure (e.g., `markets`):
+
+```text
+apps/api/src/
+├── app/
+│   └── app.module.ts          # Import resources here
+└── markets/                    # Resource directory (generated)
+    ├── markets.module.ts       # Module definition
+    ├── markets.controller.ts   # HTTP endpoints
+    ├── markets.service.ts      # Business logic
+    ├── dto/                    # Data Transfer Objects
+    │   ├── create-market.dto.ts
+    │   └── update-market.dto.ts
+    └── entities/               # Entity definitions
+        └── market.entity.ts
+```
 
 ---
 

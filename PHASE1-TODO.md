@@ -2,33 +2,40 @@
 
 ## Backend API Endpoints
 
-### Module Setup
-- [ ] Create `apps/api/src/modules/markets/` directory
-- [ ] Create `markets.module.ts` (NestJS module)
-- [ ] Create `markets.controller.ts` (handles HTTP requests)
-- [ ] Create `markets.service.ts` (business logic)
-- [ ] Register markets module in `apps/api/src/app.module.ts`
+### Generate Markets Resource (Nx CLI)
 
-### DTOs (Data Transfer Objects)
-- [ ] Create `apps/api/src/dto/markets/` directory
-- [ ] Create `list-markets.dto.ts` (query params for filtering/pagination)
+- [ ] Run `bun nx g @nx/nest:resource markets --project=api` to generate:
+  - `apps/api/src/markets/markets.module.ts`
+  - `apps/api/src/markets/markets.controller.ts`
+  - `apps/api/src/markets/markets.service.ts`
+  - `apps/api/src/markets/dto/create-market.dto.ts`
+  - `apps/api/src/markets/dto/update-market.dto.ts`
+  - `apps/api/src/markets/entities/market.entity.ts`
+- [ ] Verify markets module is auto-imported in `apps/api/src/app/app.module.ts`
+
+### Customize Generated DTOs (Zod Schemas + nestjs-zod)
+
+- [ ] Replace generated DTOs with Zod schemas in `apps/api/src/markets/dto/`
+- [ ] Create `list-markets.dto.ts` using Zod schema + `createZodDto()`
   - Fields: platform, category, status, limit, offset, sort
-- [ ] Create `market-detail.dto.ts` (response for single market)
-- [ ] Create `market-history.dto.ts` (query params and response)
+- [ ] Create `market-response.dto.ts` (response schema for single market)
+- [ ] Create `market-history.dto.ts` using Zod schema + `createZodDto()`
   - Fields: startDate, endDate, interval (1h, 1d, 1w)
+- [ ] Update `create-market.dto.ts` and `update-market.dto.ts` to use Zod
 
 ### GET /api/markets - List All Markets
-- [ ] Create service method `findAll()` in `markets.service.ts`
+
+- [ ] Implement `findAll()` method in generated `apps/api/src/markets/markets.service.ts`
   - Query markets table with Drizzle ORM
   - Apply filters: platform, category, status
   - Aggregate contract data (count, total volume)
   - Implement pagination (limit/offset)
   - Implement sorting (by volume, activity, created date)
-- [ ] Create controller endpoint `@Get()` in `markets.controller.ts`
-  - Accept query parameters via DTO
+- [ ] Update generated controller `apps/api/src/markets/markets.controller.ts`
+  - Accept query parameters via Zod DTO
   - Call service method
   - Return formatted response
-- [ ] Add input validation using class-validator
+- [ ] Add input validation using Zod schemas with `nestjs-zod`
 - [ ] Test endpoint with Postman/curl
   - Test without filters (all markets)
   - Test with platform filter (polymarket/kalshi)
@@ -36,43 +43,49 @@
   - Test with sorting
 
 ### GET /api/markets/:id - Market Detail
-- [ ] Create service method `findOne(id)` in `markets.service.ts`
+
+- [ ] Implement `findOne(id)` method in `apps/api/src/markets/markets.service.ts`
   - Query market by ID
   - Join with contracts table
   - Include current prices, volume, liquidity
   - Include market metadata and statistics
-- [ ] Create controller endpoint `@Get(':id')` in `markets.controller.ts`
+- [ ] Update controller endpoint in `apps/api/src/markets/markets.controller.ts`
   - Accept ID parameter
   - Call service method
   - Handle 404 if market not found
-- [ ] Add ID validation (UUID format)
+- [ ] Add ID validation (UUID format) using Zod
 - [ ] Test endpoint
   - Test with valid market ID
   - Test with invalid ID (404 error)
   - Verify all contract data included
 
 ### GET /api/markets/:id/history - Historical Data
-- [ ] Create service method `getHistory(id, params)` in `markets.service.ts`
+
+- [ ] Add `getHistory(id, params)` method in `apps/api/src/markets/markets.service.ts`
   - Query prices table filtered by contract_id
   - Filter by date range (startDate, endDate)
   - Aggregate data by interval (1h, 1d, 1w)
   - Return time-series data for charts
-- [ ] Create controller endpoint `@Get(':id/history')` in `markets.controller.ts`
+- [ ] Add controller endpoint `@Get(':id/history')` in `apps/api/src/markets/markets.controller.ts`
   - Accept ID and query parameters
   - Call service method
   - Handle 404 if market not found
-- [ ] Add date validation and interval validation
+- [ ] Add date validation and interval validation using Zod
 - [ ] Test endpoint
   - Test with different date ranges
   - Test with different intervals
   - Verify chart-ready data format
 
-### Error Handling & Validation
+### Error Handling & Validation (Zod + nestjs-zod)
+
+- [ ] Install `zod` and `nestjs-zod` packages
+- [ ] Configure `ZodValidationPipe` globally in `main.ts`
 - [ ] Create global exception filter for consistent error responses
-- [ ] Add validation pipe to transform and validate DTOs
+- [ ] Create Zod schemas for request validation (replace class-validator DTOs)
+- [ ] Use `createZodDto()` from `nestjs-zod` to generate DTO classes from Zod schemas
 - [ ] Handle database errors (connection, query failures)
 - [ ] Add proper HTTP status codes (200, 400, 404, 500)
-- [ ] Create error response DTO with standard format
+- [ ] Create error response schema with standard format
 
 ### API Documentation
 - [ ] Add Swagger/OpenAPI decorators to endpoints
@@ -184,6 +197,8 @@
 
 **Figma Design URL**: <https://www.figma.com/design/OI9tVE899RnmzgbVz2QY3Q/predify?node-id=0-1>
 
+**Note**: The Figma design is built on top of **shadcn/ui** component library. Use shadcn/ui components as the base and customize them with extracted Figma design tokens (colors, typography, spacing).
+
 Use Figma MCP tools to extract design tokens, styles, and component specifications directly from the Figma desktop app.
 
 #### Design Context & Screenshots
@@ -271,21 +286,35 @@ Use Figma MCP tools to extract design tokens, styles, and component specificatio
   - `ApiError` interface for error responses
 - [ ] Export types from `libs/types/src/index.ts`
 
-### Shared Components & Layout
+### Shared Components & Layout (shadcn/ui Base)
+
+The Figma design is built on shadcn/ui. Install base components first, then customize with Figma design tokens.
+
+#### shadcn/ui Setup
+
+- [ ] Initialize shadcn/ui: `bunx shadcn-ui@latest init`
+- [ ] Add required components using CLI:
+  - `bunx shadcn-ui@latest add card`
+  - `bunx shadcn-ui@latest add badge`
+  - `bunx shadcn-ui@latest add skeleton`
+  - `bunx shadcn-ui@latest add button`
+  - `bunx shadcn-ui@latest add input`
+  - `bunx shadcn-ui@latest add select`
+  - `bunx shadcn-ui@latest add dropdown-menu`
+  - `bunx shadcn-ui@latest add sheet` (for mobile navigation)
+- [ ] Customize shadcn/ui theme in `components.json` to match Figma tokens
+
+#### Custom Layout Components
 
 - [ ] Create `apps/web/src/components/layout/` directory
-- [ ] Create `Header.tsx` component (mobile-first)
+- [ ] Create `Header.tsx` component (mobile-first, using shadcn/ui Sheet for mobile menu)
   - Logo/brand
   - Navigation menu (hamburger on mobile)
   - Search functionality (optional Phase 1)
 - [ ] Create `Footer.tsx` component
 - [ ] Create `Layout.tsx` wrapper component
-- [ ] Add shadcn/ui components using CLI (not manual creation):
-  - `bunx shadcn-ui@latest add card` for Card component
-  - `bunx shadcn-ui@latest add badge` for Badge component
-  - `bunx shadcn-ui@latest add skeleton` for Skeleton component
 - [ ] Create `apps/web/src/components/ui/ErrorState.tsx`
-  - Display error message with retry button
+  - Display error message with retry button (use shadcn/ui Button)
   - Mobile-friendly layout
 - [ ] Create `apps/web/src/components/ui/EmptyState.tsx`
   - Display when no data available
