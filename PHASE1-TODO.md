@@ -2,9 +2,83 @@
 
 ## Backend API Endpoints
 
-- [ ] `GET /api/markets` - List all markets with aggregated data
-- [ ] `GET /api/markets/:id` - Contract detail with full metadata
-- [ ] `GET /api/markets/:id/history` - Historical data for charts
+### Module Setup
+- [ ] Create `apps/api/src/modules/markets/` directory
+- [ ] Create `markets.module.ts` (NestJS module)
+- [ ] Create `markets.controller.ts` (handles HTTP requests)
+- [ ] Create `markets.service.ts` (business logic)
+- [ ] Register markets module in `apps/api/src/app.module.ts`
+
+### DTOs (Data Transfer Objects)
+- [ ] Create `apps/api/src/dto/markets/` directory
+- [ ] Create `list-markets.dto.ts` (query params for filtering/pagination)
+  - Fields: platform, category, status, limit, offset, sort
+- [ ] Create `market-detail.dto.ts` (response for single market)
+- [ ] Create `market-history.dto.ts` (query params and response)
+  - Fields: startDate, endDate, interval (1h, 1d, 1w)
+
+### GET /api/markets - List All Markets
+- [ ] Create service method `findAll()` in `markets.service.ts`
+  - Query markets table with Drizzle ORM
+  - Apply filters: platform, category, status
+  - Aggregate contract data (count, total volume)
+  - Implement pagination (limit/offset)
+  - Implement sorting (by volume, activity, created date)
+- [ ] Create controller endpoint `@Get()` in `markets.controller.ts`
+  - Accept query parameters via DTO
+  - Call service method
+  - Return formatted response
+- [ ] Add input validation using class-validator
+- [ ] Test endpoint with Postman/curl
+  - Test without filters (all markets)
+  - Test with platform filter (polymarket/kalshi)
+  - Test with pagination
+  - Test with sorting
+
+### GET /api/markets/:id - Market Detail
+- [ ] Create service method `findOne(id)` in `markets.service.ts`
+  - Query market by ID
+  - Join with contracts table
+  - Include current prices, volume, liquidity
+  - Include market metadata and statistics
+- [ ] Create controller endpoint `@Get(':id')` in `markets.controller.ts`
+  - Accept ID parameter
+  - Call service method
+  - Handle 404 if market not found
+- [ ] Add ID validation (UUID format)
+- [ ] Test endpoint
+  - Test with valid market ID
+  - Test with invalid ID (404 error)
+  - Verify all contract data included
+
+### GET /api/markets/:id/history - Historical Data
+- [ ] Create service method `getHistory(id, params)` in `markets.service.ts`
+  - Query prices table filtered by contract_id
+  - Filter by date range (startDate, endDate)
+  - Aggregate data by interval (1h, 1d, 1w)
+  - Return time-series data for charts
+- [ ] Create controller endpoint `@Get(':id/history')` in `markets.controller.ts`
+  - Accept ID and query parameters
+  - Call service method
+  - Handle 404 if market not found
+- [ ] Add date validation and interval validation
+- [ ] Test endpoint
+  - Test with different date ranges
+  - Test with different intervals
+  - Verify chart-ready data format
+
+### Error Handling & Validation
+- [ ] Create global exception filter for consistent error responses
+- [ ] Add validation pipe to transform and validate DTOs
+- [ ] Handle database errors (connection, query failures)
+- [ ] Add proper HTTP status codes (200, 400, 404, 500)
+- [ ] Create error response DTO with standard format
+
+### API Documentation
+- [ ] Add Swagger/OpenAPI decorators to endpoints
+- [ ] Document request/response schemas
+- [ ] Document query parameters and validation rules
+- [ ] Add example requests and responses
 
 ## Data Integration
 
