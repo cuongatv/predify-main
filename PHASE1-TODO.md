@@ -52,6 +52,45 @@
 
 ## Setup & Configuration
 
-- [ ] Configure environment variables (API URLs)
-- [ ] Test Polymarket API connection
-- [ ] Test Kalshi API connection
+### Prerequisites
+- [ ] Verify Bun 1.0+ installed (`bun --version`)
+- [ ] Verify PostgreSQL 15+ installed and running
+- [ ] Create PostgreSQL database: `predify`
+- [ ] Create database user with appropriate permissions
+
+### Project Installation
+- [ ] Clone repository
+- [ ] Run `bun install` to install all dependencies
+- [ ] Verify Nx workspace setup (`bun nx --version`)
+
+### Environment Variables - API (apps/api/.env)
+- [ ] Copy `apps/api/.env.example` to `apps/api/.env`
+- [ ] Set `DATABASE_URL=postgresql://user:password@localhost:5432/predify`
+- [ ] Set `POLYMARKET_API_URL=https://gamma-api.polymarket.com`
+- [ ] Set `KALSHI_API_URL=https://api.kalshi.com`
+- [ ] Add API keys if required (check API documentation)
+- [ ] Set `PORT=3333` for API server
+
+### Environment Variables - Web (apps/web/.env)
+- [ ] Copy `apps/web/.env.example` to `apps/web/.env`
+- [ ] Set `NEXT_PUBLIC_API_URL=http://localhost:3333`
+
+### Database Connection
+- [ ] Test database connection from API
+- [ ] Verify Drizzle ORM configuration in `apps/api/`
+- [ ] Run `bun drizzle:studio` to verify Drizzle setup
+
+### API Integration Testing
+- [ ] Create test script to fetch from Polymarket API
+- [ ] Verify Polymarket API response structure
+- [ ] Create test script to fetch from Kalshi API
+- [ ] Verify Kalshi API response structure
+- [ ] Document any API authentication requirements
+- [ ] Test error handling for failed API calls
+
+### Development Server Testing
+- [ ] Start API server with `bun dev:api`
+- [ ] Verify API running on http://localhost:3333
+- [ ] Start web server with `bun dev:web`
+- [ ] Verify web running on http://localhost:3000
+- [ ] Test API connection from web frontend
