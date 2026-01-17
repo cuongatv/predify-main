@@ -180,7 +180,64 @@
 
 ## Frontend Pages (Mobile-First)
 
+### Figma Design Extraction (Using Figma MCP)
+
+**Figma Design URL**: <https://www.figma.com/design/OI9tVE899RnmzgbVz2QY3Q/predify?node-id=0-1>
+
+Use Figma MCP tools to extract design tokens, styles, and component specifications directly from the Figma desktop app.
+
+#### Design Context & Screenshots
+
+- [ ] Use `mcp__figma__get_design_context` to extract UI code and specifications for each page/component
+  - Extract Market Index page design (node-id from Figma URL)
+  - Extract Market Detail page design
+  - Extract shared component designs (cards, buttons, badges)
+- [ ] Use `mcp__figma__get_screenshot` to capture visual references for implementation
+  - Capture mobile layouts (320px-768px)
+  - Capture tablet layouts (768px-1024px)
+  - Capture desktop layouts (1024px+)
+
+#### Design Variables & Tokens
+
+- [ ] Use `mcp__figma__get_variable_defs` to extract design system variables
+  - Extract color tokens (primary, secondary, accent, semantic colors)
+  - Extract spacing tokens (margins, padding, gaps)
+  - Extract typography tokens (font sizes, weights, line heights)
+  - Extract border radius values
+  - Extract shadow definitions
+- [ ] Map Figma variables to Tailwind CSS configuration
+  - Update `tailwind.config.js` with extracted color palette
+  - Add custom spacing values if needed
+  - Configure typography scale
+
+#### Component Metadata
+
+- [ ] Use `mcp__figma__get_metadata` to understand component structure
+  - Get layer hierarchy for complex components
+  - Identify component variants and states
+  - Extract position and size information for responsive breakpoints
+
+#### Design System Rules
+
+- [ ] Use `mcp__figma__create_design_system_rules` to generate design system documentation
+  - Document component usage patterns
+  - Define spacing and layout rules
+  - Establish color usage guidelines
+
+#### Implementation Workflow
+
+1. **Before building each component**:
+   - Get design context with `get_design_context` for the specific node
+   - Get screenshot for visual reference
+   - Extract relevant variables with `get_variable_defs`
+2. **During implementation**:
+   - Reference extracted styles for accurate CSS values
+   - Match spacing, colors, and typography exactly
+3. **After implementation**:
+   - Compare with Figma screenshot for pixel-perfect accuracy
+
 ### Project Setup & Dependencies
+
 - [ ] Verify Next.js App Router setup in `apps/web/`
 - [ ] Verify shadcn/ui components installed
 - [ ] Verify Tailwind CSS configured with mobile-first breakpoints
@@ -188,8 +245,34 @@
 - [ ] Install Zustand for state management
 - [ ] Install Recharts for chart visualization
 - [ ] Verify Lucide React for icons
+- [ ] Validate `NEXT_PUBLIC_API_URL` environment variable at build time
+
+### TanStack Query & API Client Setup
+
+- [ ] Create `apps/web/src/lib/query-client.ts`
+  - Configure QueryClient with default options (staleTime, cacheTime, retry)
+- [ ] Create `apps/web/src/providers/query-provider.tsx`
+  - Wrap app with QueryClientProvider
+- [ ] Update `apps/web/src/app/layout.tsx` to include QueryProvider
+- [ ] Create `apps/web/src/lib/api.ts`
+  - Configure API base URL from `NEXT_PUBLIC_API_URL`
+  - Create typed fetch wrapper with error handling
+  - Handle common error responses (400, 404, 500)
+
+### Type Definitions
+
+- [ ] Create/verify `libs/types/src/market.ts`
+  - `Market` interface (id, name, platform, category, status, metadata)
+  - `Contract` interface (id, marketId, question, outcome, currentPrice, volume)
+  - `PriceHistory` interface (timestamp, price, volume)
+- [ ] Create `libs/types/src/api.ts`
+  - `ApiResponse<T>` generic wrapper
+  - `PaginatedResponse<T>` for list endpoints
+  - `ApiError` interface for error responses
+- [ ] Export types from `libs/types/src/index.ts`
 
 ### Shared Components & Layout
+
 - [ ] Create `apps/web/src/components/layout/` directory
 - [ ] Create `Header.tsx` component (mobile-first)
   - Logo/brand
@@ -197,29 +280,49 @@
   - Search functionality (optional Phase 1)
 - [ ] Create `Footer.tsx` component
 - [ ] Create `Layout.tsx` wrapper component
-- [ ] Create `apps/web/src/components/ui/` for shared UI components
-- [ ] Create `Card.tsx` component for market cards (shadcn/ui)
-- [ ] Create `Badge.tsx` for platform/category badges
-- [ ] Create `Skeleton.tsx` for loading states
+- [ ] Add shadcn/ui components using CLI (not manual creation):
+  - `bunx shadcn-ui@latest add card` for Card component
+  - `bunx shadcn-ui@latest add badge` for Badge component
+  - `bunx shadcn-ui@latest add skeleton` for Skeleton component
+- [ ] Create `apps/web/src/components/ui/ErrorState.tsx`
+  - Display error message with retry button
+  - Mobile-friendly layout
+- [ ] Create `apps/web/src/components/ui/EmptyState.tsx`
+  - Display when no data available
+  - Helpful message and optional action
+
+### Routing & Navigation
+
+- [ ] Create `apps/web/src/app/page.tsx` with redirect to `/markets`
+  - Use `redirect()` from `next/navigation`
+- [ ] Create `apps/web/src/app/not-found.tsx` for 404 page
+  - Mobile-friendly design
+  - Link back to markets page
 
 ### Market Index Page - /markets
+
 - [ ] Create `apps/web/src/app/markets/page.tsx`
+- [ ] Add SEO meta tags using Next.js Metadata API
+  - Title, description, Open Graph tags
 - [ ] Implement responsive layout (mobile-first: 320px-768px)
   - Single column on mobile
   - 2 columns on tablet (768px+)
   - 3 columns on desktop (1024px+)
 
 #### Data Fetching & State
+
 - [ ] Create `apps/web/src/hooks/useMarkets.ts` hook
   - Use TanStack Query to fetch from `/api/markets`
   - Implement pagination logic
   - Handle loading and error states
-- [ ] Create Zustand store for filter state
+- [ ] Create `apps/web/src/stores/filterStore.ts` (Zustand store)
   - Platform filter (all/polymarket/kalshi)
   - Category filter
   - Sort options (volume, activity, date)
+  - Persist filter state in URL query params (optional)
 
 #### UI Components
+
 - [ ] Create `MarketCard.tsx` component
   - Market title/question (truncated on mobile)
   - Current price/probability display
@@ -237,6 +340,7 @@
   - Show loading skeletons
 
 #### Mobile-First Styling
+
 - [ ] Implement touch-friendly tap targets (min 44x44px)
 - [ ] Add proper spacing for mobile readability
 - [ ] Use responsive typography (text-sm on mobile, text-base on desktop)
@@ -245,6 +349,7 @@
 - [ ] Optimize for thumb navigation zones
 
 #### Functionality
+
 - [ ] Implement infinite scroll or pagination
 - [ ] Add pull-to-refresh on mobile (optional)
 - [ ] Add filter chips to show active filters
@@ -253,20 +358,29 @@
 - [ ] Test with empty state (no markets)
 
 ### Market Detail Page - /markets/[id]
+
 - [ ] Create `apps/web/src/app/markets/[id]/page.tsx`
+- [ ] Create `apps/web/src/app/markets/[id]/not-found.tsx` for invalid market IDs
+- [ ] Add dynamic SEO meta tags using `generateMetadata` function
+  - Market title as page title
+  - Market description for meta description
+  - Open Graph tags for social sharing
 - [ ] Implement mobile-first layout
   - Stacked sections on mobile
   - Sidebar layout on desktop (optional Phase 1)
 
 #### Data Fetching
+
 - [ ] Create `apps/web/src/hooks/useMarket.ts` hook
   - Fetch from `/api/markets/:id`
   - Handle loading and error states
+  - Trigger `notFound()` for 404 responses
 - [ ] Create `apps/web/src/hooks/useMarketHistory.ts` hook
   - Fetch from `/api/markets/:id/history`
   - Support different time ranges (24h, 7d, 30d)
 
 #### UI Components - Market Header
+
 - [ ] Create `MarketHeader.tsx` component
   - Back button (mobile)
   - Market question/title (multi-line on mobile)
@@ -274,6 +388,7 @@
   - Share button (optional)
 
 #### UI Components - Price Display
+
 - [ ] Create `PriceCard.tsx` component
   - Current probability/price (large, prominent)
   - Price change indicator (+/- with color)
@@ -281,6 +396,7 @@
   - Liquidity display
 
 #### UI Components - Chart
+
 - [ ] Create `PriceChart.tsx` component using Recharts
   - Responsive chart sizing (full-width on mobile)
   - Time range selector (24h, 7d, 30d, All)
@@ -293,6 +409,7 @@
   - Handle empty data states
 
 #### UI Components - Market Info
+
 - [ ] Create `MarketInfo.tsx` component
   - Market description (expandable on mobile)
   - Resolution criteria
@@ -301,6 +418,7 @@
   - Platform link (external)
 
 #### Mobile-First Styling
+
 - [ ] Implement swipeable tabs for different sections (optional)
 - [ ] Use collapsible sections to save space on mobile
 - [ ] Ensure chart is scrollable/zoomable on mobile
@@ -308,24 +426,25 @@
 - [ ] Optimize chart performance on mobile devices
 
 #### Functionality
+
 - [ ] Implement time range selector for chart
 - [ ] Add refresh button to reload data
-- [ ] Handle 404 for invalid market IDs
-- [ ] Add meta tags for SEO and social sharing
+- [ ] Handle 404 for invalid market IDs (use not-found.tsx)
 - [ ] Test with various market data scenarios
 
 ### Shared Utilities
+
 - [ ] Create `apps/web/src/utils/format.ts`
   - `formatPrice()` - format prices/probabilities
   - `formatVolume()` - format large numbers (1K, 1M)
   - `formatDate()` - format timestamps
   - `formatPercentageChange()` - format +/- changes
-- [ ] Create `apps/web/src/utils/api.ts`
-  - API base URL configuration
+- [ ] Move API utilities to `apps/web/src/lib/api.ts` (created in setup section)
   - Error handling utilities
   - Request/response interceptors (if needed)
 
 ### Testing & Optimization
+
 - [ ] Test on real mobile devices (iOS and Android)
 - [ ] Test on various screen sizes (320px to 1920px)
 - [ ] Verify touch targets meet accessibility guidelines
