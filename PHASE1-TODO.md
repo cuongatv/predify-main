@@ -82,8 +82,101 @@
 
 ## Data Integration
 
-- [ ] Integrate Polymarket API (https://docs.polymarket.com/quickstart/overview)
-- [ ] Integrate Kalshi API (https://docs.kalshi.com/welcome)
+### External API Services Setup
+- [ ] Create `apps/api/src/services/external/` directory
+- [ ] Create `polymarket.service.ts` for Polymarket integration
+- [ ] Create `kalshi.service.ts` for Kalshi integration
+- [ ] Create `market-aggregator.service.ts` to combine data from both platforms
+- [ ] Install HTTP client library (axios or native fetch)
+
+### Polymarket API Integration
+- [ ] Review Polymarket API documentation (https://docs.polymarket.com/quickstart/overview)
+- [ ] Identify required endpoints:
+  - Markets list endpoint
+  - Market detail endpoint
+  - Historical price data endpoint
+- [ ] Create `PolymarketService` class
+  - Method: `fetchMarkets()` - get all active markets
+  - Method: `fetchMarketById(id)` - get market details
+  - Method: `fetchPriceHistory(id)` - get historical data
+- [ ] Implement HTTP requests with proper headers
+- [ ] Map Polymarket response to internal data structure
+  - Transform market data to match `markets` table schema
+  - Transform contract data to match `contracts` table schema
+  - Transform price data to match `prices` table schema
+- [ ] Add error handling for API failures
+  - Handle rate limiting (429 errors)
+  - Handle network timeouts
+  - Handle invalid responses
+- [ ] Add request caching to avoid excessive API calls
+- [ ] Test Polymarket integration
+  - Test fetching markets list
+  - Test fetching individual market
+  - Test data transformation accuracy
+
+### Kalshi API Integration
+- [ ] Review Kalshi API documentation (https://docs.kalshi.com/welcome)
+- [ ] Check authentication requirements (API keys, OAuth)
+- [ ] Identify required endpoints:
+  - Markets/events list endpoint
+  - Market detail endpoint
+  - Historical price data endpoint
+- [ ] Create `KalshiService` class
+  - Method: `fetchMarkets()` - get all active markets
+  - Method: `fetchMarketById(id)` - get market details
+  - Method: `fetchPriceHistory(id)` - get historical data
+- [ ] Implement authentication flow (if required)
+- [ ] Implement HTTP requests with proper headers and auth
+- [ ] Map Kalshi response to internal data structure
+  - Transform market data to match `markets` table schema
+  - Transform contract data to match `contracts` table schema
+  - Transform price data to match `prices` table schema
+- [ ] Add error handling for API failures
+  - Handle rate limiting
+  - Handle authentication errors
+  - Handle network timeouts
+- [ ] Add request caching
+- [ ] Test Kalshi integration
+  - Test authentication flow
+  - Test fetching markets list
+  - Test fetching individual market
+  - Test data transformation accuracy
+
+### Data Aggregation & Sync
+- [ ] Create `MarketAggregatorService` to unify data from both platforms
+  - Method: `syncAllMarkets()` - fetch and store data from both APIs
+  - Method: `syncMarket(id)` - sync specific market
+  - Method: `syncPriceHistory()` - update historical data
+- [ ] Implement data normalization
+  - Standardize market categories across platforms
+  - Normalize price formats (decimals, percentages)
+  - Unify timestamp formats
+- [ ] Store fetched data in database using Drizzle ORM
+  - Upsert markets (insert or update)
+  - Upsert contracts
+  - Insert price history records
+- [ ] Implement sync scheduling
+  - Create cron job or scheduled task for periodic sync
+  - Configure sync interval (e.g., every 5 minutes)
+- [ ] Add logging for sync operations
+  - Log successful syncs
+  - Log failures and retries
+  - Track sync duration and data volumes
+
+### Error Handling & Resilience
+- [ ] Implement retry logic with exponential backoff
+- [ ] Add circuit breaker pattern for failing APIs
+- [ ] Create fallback mechanisms (use cached data if API is down)
+- [ ] Set up monitoring/alerts for integration failures
+- [ ] Handle partial failures (one platform down, other working)
+
+### Testing & Validation
+- [ ] Create integration tests for Polymarket service
+- [ ] Create integration tests for Kalshi service
+- [ ] Test aggregator with mock API responses
+- [ ] Test data transformation and normalization
+- [ ] Verify database persistence after sync
+- [ ] Test error scenarios (API down, rate limits, etc.)
 
 ## Frontend Pages (Mobile-First)
 
