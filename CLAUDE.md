@@ -182,7 +182,7 @@ KALSHI_API_URL=https://api.kalshi.com
 
 - **Knowledge Base**: https://github.com/baohoangstan/predify-kb
 - **Knowledge Base CLAUDE.md**: https://github.com/baohoangstan/predify-kb/blob/main/CLAUDE.md
-- **Code Base CLAUDE.md Template**: https://github.com/baohoangstan/predify-kb/blob/main/.temp-claude-md-codebase.md
+- **Code Base CLAUDE.md Template**: https://github.com/baohoangstan/predify-kb/blob/main/claude-md-codebase.temp.md
 - **Figma Design**: https://www.figma.com/design/OI9tVE899RnmzgbVz2QY3Q/predify?node-id=0-1&t=yDYiE1mVjSrbNKl2-1
 - **Polymarket API**: https://docs.polymarket.com/quickstart/overview
 - **Kalshi API**: https://docs.kalshi.com/welcome
