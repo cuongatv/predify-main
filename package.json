@@ -18,11 +18,13 @@
   },
   "private": true,
   "dependencies": {
+    "@nestjs/axios": "^4.0.1",
     "@nestjs/common": "^11.0.0",
     "@nestjs/config": "^4.0.2",
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
     "@nestjs/swagger": "^11.2.5",
+    "axios": "^1.13.2",
     "drizzle-orm": "^0.45.1",
     "nestjs-zod": "^5.1.1",
     "next": "~16.0.1",
