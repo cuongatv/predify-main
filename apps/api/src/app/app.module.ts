@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DatabaseModule } from '../database';
+import { MarketsModule } from '../markets/markets.module';
 
 @Module({
   imports: [
@@ -11,6 +12,7 @@ import { DatabaseModule } from '../database';
       envFilePath: ['.env'],
     }),
     DatabaseModule,
+    MarketsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

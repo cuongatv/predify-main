@@ -4,94 +4,81 @@
 
 ### Generate Markets Resource (Nx CLI)
 
-- [ ] Run `bun nx g @nx/nest:resource markets --project=api` to generate:
+- [x] Run `bun nx g @nx/nest:resource markets --project=api` to generate:
   - `apps/api/src/markets/markets.module.ts`
   - `apps/api/src/markets/markets.controller.ts`
   - `apps/api/src/markets/markets.service.ts`
   - `apps/api/src/markets/dto/create-market.dto.ts`
   - `apps/api/src/markets/dto/update-market.dto.ts`
   - `apps/api/src/markets/entities/market.entity.ts`
-- [ ] Verify markets module is auto-imported in `apps/api/src/app/app.module.ts`
+- [x] Verify markets module is auto-imported in `apps/api/src/app/app.module.ts`
 
 ### Customize Generated DTOs (Zod Schemas + nestjs-zod)
 
-- [ ] Replace generated DTOs with Zod schemas in `apps/api/src/markets/dto/`
-- [ ] Create `list-markets.dto.ts` using Zod schema + `createZodDto()`
+- [x] Replace generated DTOs with Zod schemas in `apps/api/src/markets/dto/`
+- [x] Create `list-markets.dto.ts` using Zod schema + `createZodDto()`
   - Fields: platform, category, status, limit, offset, sort
-- [ ] Create `market-response.dto.ts` (response schema for single market)
-- [ ] Create `market-history.dto.ts` using Zod schema + `createZodDto()`
+- [x] Create `market-params.dto.ts` (UUID validation for :id param)
+- [x] Create `market-history.dto.ts` using Zod schema + `createZodDto()`
   - Fields: startDate, endDate, interval (1h, 1d, 1w)
-- [ ] Update `create-market.dto.ts` and `update-market.dto.ts` to use Zod
 
 ### GET /api/markets - List All Markets
 
-- [ ] Implement `findAll()` method in generated `apps/api/src/markets/markets.service.ts`
+- [x] Implement `findAll()` method in generated `apps/api/src/markets/markets.service.ts`
   - Query markets table with Drizzle ORM
   - Apply filters: platform, category, status
   - Aggregate contract data (count, total volume)
   - Implement pagination (limit/offset)
   - Implement sorting (by volume, activity, created date)
-- [ ] Update generated controller `apps/api/src/markets/markets.controller.ts`
+- [x] Update generated controller `apps/api/src/markets/markets.controller.ts`
   - Accept query parameters via Zod DTO
   - Call service method
   - Return formatted response
-- [ ] Add input validation using Zod schemas with `nestjs-zod`
-- [ ] Test endpoint with Postman/curl
-  - Test without filters (all markets)
-  - Test with platform filter (polymarket/kalshi)
-  - Test with pagination
-  - Test with sorting
+- [x] Add input validation using Zod schemas with `nestjs-zod`
 
 ### GET /api/markets/:id - Market Detail
 
-- [ ] Implement `findOne(id)` method in `apps/api/src/markets/markets.service.ts`
+- [x] Implement `findOne(id)` method in `apps/api/src/markets/markets.service.ts`
   - Query market by ID
   - Join with contracts table
   - Include current prices, volume, liquidity
   - Include market metadata and statistics
-- [ ] Update controller endpoint in `apps/api/src/markets/markets.controller.ts`
+- [x] Update controller endpoint in `apps/api/src/markets/markets.controller.ts`
   - Accept ID parameter
   - Call service method
   - Handle 404 if market not found
-- [ ] Add ID validation (UUID format) using Zod
-- [ ] Test endpoint
-  - Test with valid market ID
-  - Test with invalid ID (404 error)
-  - Verify all contract data included
+- [x] Add ID validation (UUID format) using Zod
 
 ### GET /api/markets/:id/history - Historical Data
 
-- [ ] Add `getHistory(id, params)` method in `apps/api/src/markets/markets.service.ts`
+- [x] Add `getHistory(id, params)` method in `apps/api/src/markets/markets.service.ts`
   - Query prices table filtered by contract_id
   - Filter by date range (startDate, endDate)
   - Aggregate data by interval (1h, 1d, 1w)
   - Return time-series data for charts
-- [ ] Add controller endpoint `@Get(':id/history')` in `apps/api/src/markets/markets.controller.ts`
+- [x] Add controller endpoint `@Get(':id/history')` in `apps/api/src/markets/markets.controller.ts`
   - Accept ID and query parameters
   - Call service method
   - Handle 404 if market not found
-- [ ] Add date validation and interval validation using Zod
-- [ ] Test endpoint
-  - Test with different date ranges
-  - Test with different intervals
-  - Verify chart-ready data format
+- [x] Add date validation and interval validation using Zod
 
 ### Error Handling & Validation (Zod + nestjs-zod)
 
-- [ ] Install `zod` and `nestjs-zod` packages
-- [ ] Configure `ZodValidationPipe` globally in `main.ts`
-- [ ] Create global exception filter for consistent error responses
-- [ ] Create Zod schemas for request validation (replace class-validator DTOs)
-- [ ] Use `createZodDto()` from `nestjs-zod` to generate DTO classes from Zod schemas
-- [ ] Handle database errors (connection, query failures)
-- [ ] Add proper HTTP status codes (200, 400, 404, 500)
-- [ ] Create error response schema with standard format
+- [x] Install `zod` and `nestjs-zod` packages
+- [x] Configure `ZodValidationPipe` globally in `main.ts`
+- [x] Create global exception filter for consistent error responses
+- [x] Create Zod schemas for request validation (replace class-validator DTOs)
+- [x] Use `createZodDto()` from `nestjs-zod` to generate DTO classes from Zod schemas
+- [x] Handle database errors (connection, query failures)
+- [x] Add proper HTTP status codes (200, 400, 404, 500)
+- [x] Create error response schema with standard format
 
 ### API Documentation
-- [ ] Add Swagger/OpenAPI decorators to endpoints
-- [ ] Document request/response schemas
-- [ ] Document query parameters and validation rules
-- [ ] Add example requests and responses
+
+- [x] Add Swagger/OpenAPI decorators to endpoints
+- [x] Document request/response schemas
+- [x] Document query parameters and validation rules
+- [x] Swagger available at http://localhost:3333/docs
 
 ## Data Integration
 
@@ -214,13 +201,13 @@ Use Figma MCP tools to extract design tokens, styles, and component specificatio
 
 #### Design Variables & Tokens
 
-- [ ] Use `mcp__figma__get_variable_defs` to extract design system variables
+- [x] Use `mcp__figma__get_variable_defs` to extract design system variables
   - Extract color tokens (primary, secondary, accent, semantic colors)
   - Extract spacing tokens (margins, padding, gaps)
   - Extract typography tokens (font sizes, weights, line heights)
   - Extract border radius values
   - Extract shadow definitions
-- [ ] Map Figma variables to Tailwind CSS configuration
+- [x] Map Figma variables to Tailwind CSS configuration
   - Update `tailwind.config.js` with extracted color palette
   - Add custom spacing values if needed
   - Configure typography scale
@@ -253,14 +240,14 @@ Use Figma MCP tools to extract design tokens, styles, and component specificatio
 
 ### Project Setup & Dependencies
 
-- [ ] Verify Next.js App Router setup in `apps/web/`
+- [x] Verify Next.js App Router setup in `apps/web/`
 - [ ] Verify shadcn/ui components installed
-- [ ] Verify Tailwind CSS configured with mobile-first breakpoints
+- [x] Verify Tailwind CSS configured with mobile-first breakpoints
 - [ ] Install TanStack Query (React Query) for data fetching
 - [ ] Install Zustand for state management
 - [ ] Install Recharts for chart visualization
 - [ ] Verify Lucide React for icons
-- [ ] Validate `NEXT_PUBLIC_API_URL` environment variable at build time
+- [x] Validate `NEXT_PUBLIC_API_URL` environment variable at build time
 
 ### TanStack Query & API Client Setup
 
@@ -276,15 +263,15 @@ Use Figma MCP tools to extract design tokens, styles, and component specificatio
 
 ### Type Definitions
 
-- [ ] Create/verify `libs/types/src/market.ts`
+- [x] Create/verify `packages/types/src/lib/market.ts`
   - `Market` interface (id, name, platform, category, status, metadata)
   - `Contract` interface (id, marketId, question, outcome, currentPrice, volume)
   - `PriceHistory` interface (timestamp, price, volume)
-- [ ] Create `libs/types/src/api.ts`
+- [x] Create `packages/types/src/lib/api.ts`
   - `ApiResponse<T>` generic wrapper
   - `PaginatedResponse<T>` for list endpoints
   - `ApiError` interface for error responses
-- [ ] Export types from `libs/types/src/index.ts`
+- [x] Export types from `packages/types/src/index.ts`
 
 ### Shared Components & Layout (shadcn/ui Base)
 
@@ -486,19 +473,19 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 ## Database
 
 ### Schema Setup
-- [ ] Create `drizzle/schema.ts` file
-- [ ] Define `markets` table schema
+- [x] Create `apps/api/src/database/schema.ts` file
+- [x] Define `markets` table schema
   - Fields: id, name, platform (polymarket/kalshi), category, status, metadata
   - Indexes: platform, category, status
-- [ ] Define `contracts` table schema
+- [x] Define `contracts` table schema
   - Fields: id, market_id, question, outcome, current_price, volume, liquidity
   - Foreign key: market_id → markets.id
   - Indexes: market_id, platform
-- [ ] Define `prices` table schema (for historical data)
+- [x] Define `prices` table schema (for historical data)
   - Fields: id, contract_id, price, timestamp
   - Foreign key: contract_id → contracts.id
   - Indexes: contract_id, timestamp
-- [ ] Define `events` table schema
+- [x] Define `events` table schema
   - Fields: id, market_id, type, data, timestamp
   - Foreign key: market_id → markets.id
   - Indexes: market_id, type, timestamp
@@ -506,8 +493,8 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 ### Migrations
 - [ ] Generate initial migration with `bun drizzle:generate`
 - [ ] Review generated migration files
-- [ ] Push schema to database with `bun drizzle:push`
-- [ ] Verify tables created in PostgreSQL
+- [x] Push schema to database with `bun drizzle:push`
+- [x] Verify tables created in PostgreSQL
 
 ### Seeding
 - [ ] Create seed script in `apps/api/src/seed/` directory
@@ -520,31 +507,31 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 ## Setup & Configuration
 
 ### Prerequisites
-- [ ] Verify Bun 1.0+ installed (`bun --version`)
-- [ ] Verify PostgreSQL 15+ installed and running
-- [ ] Create PostgreSQL database: `predify`
-- [ ] Create database user with appropriate permissions
+- [x] Verify Bun 1.0+ installed (`bun --version`)
+- [x] Verify PostgreSQL 15+ installed and running
+- [x] Create PostgreSQL database: `predify`
+- [x] Create database user with appropriate permissions
 
 ### Project Installation
-- [ ] Clone repository
-- [ ] Run `bun install` to install all dependencies
-- [ ] Verify Nx workspace setup (`bun nx --version`)
+- [x] Clone repository
+- [x] Run `bun install` to install all dependencies
+- [x] Verify Nx workspace setup (`bun nx --version`)
 
 ### Environment Variables - API (apps/api/.env)
-- [ ] Copy `apps/api/.env.example` to `apps/api/.env`
-- [ ] Set `DATABASE_URL=postgresql://user:password@localhost:5432/predify`
-- [ ] Set `POLYMARKET_API_URL=https://gamma-api.polymarket.com`
-- [ ] Set `KALSHI_API_URL=https://api.kalshi.com`
+- [x] Copy `apps/api/.env.example` to `apps/api/.env`
+- [x] Set `DATABASE_URL=postgresql://user:password@localhost:5432/predify`
+- [x] Set `POLYMARKET_API_URL=https://gamma-api.polymarket.com`
+- [x] Set `KALSHI_API_URL=https://api.kalshi.com`
 - [ ] Add API keys if required (check API documentation)
-- [ ] Set `PORT=3333` for API server
+- [x] Set `PORT=3333` for API server
 
 ### Environment Variables - Web (apps/web/.env)
-- [ ] Copy `apps/web/.env.example` to `apps/web/.env`
-- [ ] Set `NEXT_PUBLIC_API_URL=http://localhost:3333`
+- [x] Copy `apps/web/.env.example` to `apps/web/.env`
+- [x] Set `NEXT_PUBLIC_API_URL=http://localhost:3333`
 
 ### Database Connection
-- [ ] Test database connection from API
-- [ ] Verify Drizzle ORM configuration in `apps/api/`
+- [x] Test database connection from API
+- [x] Verify Drizzle ORM configuration in `apps/api/`
 - [ ] Run `bun drizzle:studio` to verify Drizzle setup
 
 ### API Integration Testing
