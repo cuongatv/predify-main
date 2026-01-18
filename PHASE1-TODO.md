@@ -83,59 +83,59 @@
 ## Data Integration
 
 ### External API Services Setup
-- [ ] Create `apps/api/src/services/external/` directory
-- [ ] Create `polymarket.service.ts` for Polymarket integration
-- [ ] Create `kalshi.service.ts` for Kalshi integration
-- [ ] Create `market-aggregator.service.ts` to combine data from both platforms
-- [ ] Install HTTP client library (axios or native fetch)
+- [x] Create `apps/api/src/integrations/` directory (refactored from `services/external/`)
+- [x] Create `polymarket.service.ts` for Polymarket integration
+- [x] Create `kalshi.service.ts` for Kalshi integration
+- [x] Create `market-aggregator.service.ts` to combine data from both platforms
+- [x] Install HTTP client library (`@nestjs/axios`)
 
 ### Polymarket API Integration
-- [ ] Review Polymarket API documentation (https://docs.polymarket.com/quickstart/overview)
-- [ ] Identify required endpoints:
+- [x] Review Polymarket API documentation (https://docs.polymarket.com/quickstart/overview)
+- [x] Identify required endpoints:
   - Markets list endpoint
   - Market detail endpoint
   - Historical price data endpoint
-- [ ] Create `PolymarketService` class
+- [x] Create `PolymarketService` class
   - Method: `fetchMarkets()` - get all active markets
   - Method: `fetchMarketById(id)` - get market details
   - Method: `fetchPriceHistory(id)` - get historical data
-- [ ] Implement HTTP requests with proper headers
-- [ ] Map Polymarket response to internal data structure
+- [x] Implement HTTP requests with proper headers
+- [x] Map Polymarket response to internal data structure
   - Transform market data to match `markets` table schema
   - Transform contract data to match `contracts` table schema
   - Transform price data to match `prices` table schema
-- [ ] Add error handling for API failures
+- [x] Add error handling for API failures
   - Handle rate limiting (429 errors)
   - Handle network timeouts
   - Handle invalid responses
-- [ ] Add request caching to avoid excessive API calls
+- [x] Add request caching to avoid excessive API calls (5 min TTL)
 - [ ] Test Polymarket integration
   - Test fetching markets list
   - Test fetching individual market
   - Test data transformation accuracy
 
 ### Kalshi API Integration
-- [ ] Review Kalshi API documentation (https://docs.kalshi.com/welcome)
-- [ ] Check authentication requirements (API keys, OAuth)
-- [ ] Identify required endpoints:
+- [x] Review Kalshi API documentation (https://docs.kalshi.com/welcome)
+- [x] Check authentication requirements (API keys, OAuth)
+- [x] Identify required endpoints:
   - Markets/events list endpoint
   - Market detail endpoint
   - Historical price data endpoint
-- [ ] Create `KalshiService` class
+- [x] Create `KalshiService` class
   - Method: `fetchMarkets()` - get all active markets
   - Method: `fetchMarketById(id)` - get market details
   - Method: `fetchPriceHistory(id)` - get historical data
-- [ ] Implement authentication flow (if required)
-- [ ] Implement HTTP requests with proper headers and auth
-- [ ] Map Kalshi response to internal data structure
+- [x] Implement authentication flow (Bearer token)
+- [x] Implement HTTP requests with proper headers and auth
+- [x] Map Kalshi response to internal data structure
   - Transform market data to match `markets` table schema
   - Transform contract data to match `contracts` table schema
   - Transform price data to match `prices` table schema
-- [ ] Add error handling for API failures
+- [x] Add error handling for API failures
   - Handle rate limiting
   - Handle authentication errors
   - Handle network timeouts
-- [ ] Add request caching
+- [x] Add request caching (5 min TTL)
 - [ ] Test Kalshi integration
   - Test authentication flow
   - Test fetching markets list
@@ -143,32 +143,39 @@
   - Test data transformation accuracy
 
 ### Data Aggregation & Sync
-- [ ] Create `MarketAggregatorService` to unify data from both platforms
+- [x] Create `MarketAggregatorService` to unify data from both platforms
   - Method: `syncAllMarkets()` - fetch and store data from both APIs
   - Method: `syncMarket(id)` - sync specific market
   - Method: `syncPriceHistory()` - update historical data
-- [ ] Implement data normalization
+- [x] Implement data normalization
   - Standardize market categories across platforms
   - Normalize price formats (decimals, percentages)
   - Unify timestamp formats
-- [ ] Store fetched data in database using Drizzle ORM
+- [x] Store fetched data in database using Drizzle ORM
   - Upsert markets (insert or update)
   - Upsert contracts
   - Insert price history records
-- [ ] Implement sync scheduling
-  - Create cron job or scheduled task for periodic sync
-  - Configure sync interval (e.g., every 5 minutes)
-- [ ] Add logging for sync operations
+- [x] Implement sync scheduling
+  - Create scheduled task for periodic sync (OnModuleInit)
+  - Configure sync interval (5 minutes)
+- [x] Add logging for sync operations
   - Log successful syncs
   - Log failures and retries
   - Track sync duration and data volumes
+- [x] Create sync controller with manual trigger endpoints
+  - POST /sync/all - sync all markets
+  - POST /sync/market - sync specific market
+  - POST /sync/price-history - sync price history
+  - GET /sync/status - get sync status
+  - POST /sync/schedule/start - start scheduled sync
+  - POST /sync/schedule/stop - stop scheduled sync
 
 ### Error Handling & Resilience
 - [ ] Implement retry logic with exponential backoff
 - [ ] Add circuit breaker pattern for failing APIs
-- [ ] Create fallback mechanisms (use cached data if API is down)
+- [x] Create fallback mechanisms (use cached data if API is down)
 - [ ] Set up monitoring/alerts for integration failures
-- [ ] Handle partial failures (one platform down, other working)
+- [x] Handle partial failures (one platform down, other working) - uses `Promise.allSettled`
 
 ### Testing & Validation
 - [ ] Create integration tests for Polymarket service

@@ -28,12 +28,22 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       status = HttpStatus.BAD_REQUEST;
       message = 'Validation failed';
       error = 'Bad Request';
-      details = {
-        errors: exception.getZodError().errors.map((err) => ({
-          path: err.path.join('.'),
-          message: err.message,
-        })),
-      };
+      const zodError = exception.getZodError();
+      // ZodError has an 'errors' array property
+      if (
+        zodError &&
+        typeof zodError === 'object' &&
+        'errors' in zodError &&
+        Array.isArray((zodError as { errors: unknown[] }).errors)
+      ) {
+        const errors = (zodError as { errors: Array<{ path: (string | number)[]; message: string }> }).errors;
+        details = {
+          errors: errors.map((err) => ({
+            path: err.path.join('.'),
+            message: err.message,
+          })),
+        };
+      }
     }
     // Handle NestJS HTTP exceptions
     else if (exception instanceof HttpException) {

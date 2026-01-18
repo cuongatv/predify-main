@@ -49,10 +49,10 @@ export function StatsCard({
   const kalshiPercent = total > 0 ? (platformData.kalshi / total) * 100 : 50;
 
   return (
-    <Card className="border border-border">
+    <Card className="border border-border bg-card">
       <CardContent className="p-4">
         <p className="text-sm text-muted-foreground mb-1">{title}</p>
-        <p className="text-2xl font-bold text-foreground mb-4">
+        <p className="text-2xl font-bold text-card-foreground mb-4">
           {formattedValue}
         </p>
 
@@ -60,12 +60,12 @@ export function StatsCard({
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1.5 w-20 text-xs">
-              <div className="w-2 h-2 rounded-full bg-blue-500" />
+              <div className="w-2 h-2 rounded-full bg-primary" />
               <span className="text-muted-foreground">Polymarket</span>
             </div>
             <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
               <div
-                className="h-full bg-blue-500 rounded-full transition-all"
+                className="h-full bg-primary rounded-full transition-all"
                 style={{ width: `${polymarketPercent}%` }}
               />
             </div>
@@ -78,12 +78,12 @@ export function StatsCard({
 
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1.5 w-20 text-xs">
-              <div className="w-2 h-2 rounded-full bg-gray-500" />
+              <div className="w-2 h-2 rounded-full bg-muted-foreground" />
               <span className="text-muted-foreground">Kalshi</span>
             </div>
             <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
               <div
-                className="h-full bg-gray-500 rounded-full transition-all"
+                className="h-full bg-muted-foreground rounded-full transition-all"
                 style={{ width: `${kalshiPercent}%` }}
               />
             </div>

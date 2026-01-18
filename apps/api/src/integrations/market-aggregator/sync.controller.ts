@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Param, Logger } from '@nestjs/common';
+import { Controller, Post, Get, Body, Logger } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { MarketAggregatorService } from './market-aggregator.service';
 
@@ -47,9 +47,14 @@ export class SyncController {
   async syncMarket(
     @Body() body: { platform: 'polymarket' | 'kalshi'; externalId: string }
   ) {
-    this.logger.log(`Manual sync triggered for market ${body.externalId} on ${body.platform}`);
+    this.logger.log(
+      `Manual sync triggered for market ${body.externalId} on ${body.platform}`
+    );
     try {
-      const result = await this.aggregatorService.syncMarket(body.platform, body.externalId);
+      const result = await this.aggregatorService.syncMarket(
+        body.platform,
+        body.externalId
+      );
       return {
         success: result,
         message: result ? 'Market synced successfully' : 'Market not found',
@@ -78,7 +83,9 @@ export class SyncController {
       endDate?: string;
     }
   ) {
-    this.logger.log(`Manual sync triggered for price history: ${body.contractExternalId}`);
+    this.logger.log(
+      `Manual sync triggered for price history: ${body.contractExternalId}`
+    );
     try {
       const startDate = body.startDate ? new Date(body.startDate) : undefined;
       const endDate = body.endDate ? new Date(body.endDate) : undefined;

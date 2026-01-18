@@ -2,10 +2,12 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Inject } from '@nestjs/common';
 import { eq, and } from 'drizzle-orm';
-import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import * as schema from '../../database/schema';
-import { PolymarketService, TransformedMarket } from './polymarket.service';
-import { KalshiService } from './kalshi.service';
+import { PolymarketService } from '../polymarket/polymarket.service';
+import { KalshiService } from '../kalshi/kalshi.service';
+import { TransformedMarket, TransformedContract, SyncResult, SyncStatus } from '../types';
+import { DATABASE_CONNECTION } from '../../database';
 
 /**
  * Service to aggregate market data from multiple platforms and sync with database
@@ -18,7 +20,7 @@ export class MarketAggregatorService implements OnModuleInit {
   private isSyncing = false;
 
   constructor(
-    @Inject('DATABASE') private readonly db: NodePgDatabase<typeof schema>,
+    @Inject(DATABASE_CONNECTION) private readonly db: PostgresJsDatabase<typeof schema>,
     private readonly polymarketService: PolymarketService,
     private readonly kalshiService: KalshiService,
     private readonly configService: ConfigService
@@ -31,7 +33,8 @@ export class MarketAggregatorService implements OnModuleInit {
     this.logger.log('MarketAggregatorService initialized');
 
     // Start scheduled sync (can be disabled via env var)
-    const enableAutoSync = this.configService.get<string>('ENABLE_AUTO_SYNC') !== 'false';
+    const enableAutoSync =
+      this.configService.get<string>('ENABLE_AUTO_SYNC') !== 'false';
     if (enableAutoSync) {
       this.startScheduledSync();
     }
@@ -46,7 +49,9 @@ export class MarketAggregatorService implements OnModuleInit {
       return;
     }
 
-    this.logger.log(`Starting scheduled sync every ${this.SYNC_INTERVAL_MS / 1000} seconds`);
+    this.logger.log(
+      `Starting scheduled sync every ${this.SYNC_INTERVAL_MS / 1000} seconds`
+    );
 
     // Run initial sync
     this.syncAllMarkets().catch((error) => {
@@ -79,7 +84,7 @@ export class MarketAggregatorService implements OnModuleInit {
   /**
    * Sync all markets from both platforms
    */
-  async syncAllMarkets(): Promise<{ polymarket: number; kalshi: number; total: number }> {
+  async syncAllMarkets(): Promise<SyncResult> {
     if (this.isSyncing) {
       this.logger.warn('Sync already in progress, skipping');
       throw new Error('Sync already in progress');
@@ -104,7 +109,10 @@ export class MarketAggregatorService implements OnModuleInit {
         polymarketCount = await this.storeMarkets(polymarketMarkets.value);
         this.logger.log(`Synced ${polymarketCount} markets from Polymarket`);
       } else {
-        this.logger.error('Failed to fetch Polymarket markets:', polymarketMarkets.reason);
+        this.logger.error(
+          'Failed to fetch Polymarket markets:',
+          polymarketMarkets.reason
+        );
       }
 
       // Process Kalshi results
@@ -112,7 +120,10 @@ export class MarketAggregatorService implements OnModuleInit {
         kalshiCount = await this.storeMarkets(kalshiMarkets.value);
         this.logger.log(`Synced ${kalshiCount} markets from Kalshi`);
       } else {
-        this.logger.error('Failed to fetch Kalshi markets:', kalshiMarkets.reason);
+        this.logger.error(
+          'Failed to fetch Kalshi markets:',
+          kalshiMarkets.reason
+        );
       }
 
       const duration = Date.now() - startTime;
@@ -133,7 +144,10 @@ export class MarketAggregatorService implements OnModuleInit {
   /**
    * Sync a specific market by platform and external ID
    */
-  async syncMarket(platform: 'polymarket' | 'kalshi', externalId: string): Promise<boolean> {
+  async syncMarket(
+    platform: 'polymarket' | 'kalshi',
+    externalId: string
+  ): Promise<boolean> {
     this.logger.log(`Syncing market ${externalId} from ${platform}`);
 
     try {
@@ -151,10 +165,15 @@ export class MarketAggregatorService implements OnModuleInit {
       }
 
       await this.storeMarket(market);
-      this.logger.log(`Successfully synced market ${externalId} from ${platform}`);
+      this.logger.log(
+        `Successfully synced market ${externalId} from ${platform}`
+      );
       return true;
     } catch (error) {
-      this.logger.error(`Error syncing market ${externalId} from ${platform}:`, error);
+      this.logger.error(
+        `Error syncing market ${externalId} from ${platform}:`,
+        error
+      );
       throw error;
     }
   }
@@ -168,7 +187,9 @@ export class MarketAggregatorService implements OnModuleInit {
     startDate?: Date,
     endDate?: Date
   ): Promise<number> {
-    this.logger.log(`Syncing price history for contract ${contractExternalId} from ${platform}`);
+    this.logger.log(
+      `Syncing price history for contract ${contractExternalId} from ${platform}`
+    );
 
     try {
       let priceHistory;
@@ -197,16 +218,23 @@ export class MarketAggregatorService implements OnModuleInit {
         .limit(1);
 
       if (!contract) {
-        this.logger.warn(`Contract ${contractExternalId} not found in database`);
+        this.logger.warn(
+          `Contract ${contractExternalId} not found in database`
+        );
         return 0;
       }
 
       // Insert price history
       const count = await this.storePriceHistory(contract.id, priceHistory);
-      this.logger.log(`Synced ${count} price points for contract ${contractExternalId}`);
+      this.logger.log(
+        `Synced ${count} price points for contract ${contractExternalId}`
+      );
       return count;
     } catch (error) {
-      this.logger.error(`Error syncing price history for ${contractExternalId}:`, error);
+      this.logger.error(
+        `Error syncing price history for ${contractExternalId}:`,
+        error
+      );
       throw error;
     }
   }
@@ -290,7 +318,10 @@ export class MarketAggregatorService implements OnModuleInit {
         await this.storeContract(marketId, contract);
       }
     } catch (error) {
-      this.logger.error(`Error in storeMarket for ${market.externalId}:`, error);
+      this.logger.error(
+        `Error in storeMarket for ${market.externalId}:`,
+        error
+      );
       throw error;
     }
   }
@@ -300,7 +331,7 @@ export class MarketAggregatorService implements OnModuleInit {
    */
   private async storeContract(
     marketId: string,
-    contract: schema.NewContract & { externalId: string; name: string; outcome: string; currentPrice: string; volume: string; liquidity: string; metadata: any }
+    contract: TransformedContract
   ): Promise<void> {
     try {
       // Check if contract already exists
@@ -338,7 +369,10 @@ export class MarketAggregatorService implements OnModuleInit {
         });
       }
     } catch (error) {
-      this.logger.error(`Error in storeContract for ${contract.externalId}:`, error);
+      this.logger.error(
+        `Error in storeContract for ${contract.externalId}:`,
+        error
+      );
       throw error;
     }
   }
@@ -375,7 +409,7 @@ export class MarketAggregatorService implements OnModuleInit {
   /**
    * Get sync status
    */
-  getSyncStatus(): { isSyncing: boolean; isScheduled: boolean; intervalMs: number } {
+  getSyncStatus(): SyncStatus {
     return {
       isSyncing: this.isSyncing,
       isScheduled: this.syncInterval !== null,

@@ -4,7 +4,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DatabaseModule } from '../database';
 import { MarketsModule } from '../markets/markets.module';
-import { ExternalServicesModule } from '../services/external';
+import { IntegrationsModule } from '../integrations';
 
 @Module({
   imports: [
@@ -14,7 +14,7 @@ import { ExternalServicesModule } from '../services/external';
     }),
     DatabaseModule,
     MarketsModule,
-    ExternalServicesModule,
+    IntegrationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

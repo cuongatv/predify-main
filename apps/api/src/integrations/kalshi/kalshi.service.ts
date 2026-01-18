@@ -3,6 +3,11 @@ import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 import { AxiosError } from 'axios';
+import {
+  TransformedMarket,
+  TransformedContract,
+  TransformedPriceHistory,
+} from '../types';
 
 /**
  * Kalshi API response interfaces
@@ -44,48 +49,11 @@ interface KalshiMarket {
   category?: string;
 }
 
-interface KalshiSeriesHistory {
-  ticker: string;
-  history: KalshiPricePoint[];
-}
-
 interface KalshiPricePoint {
   ts: number; // timestamp in seconds
   yes_price?: number;
   no_price?: number;
   volume?: number;
-}
-
-/**
- * Internal data structures (reusing from polymarket.service.ts)
- */
-export interface TransformedMarket {
-  externalId: string;
-  platform: 'kalshi';
-  name: string;
-  description: string | null;
-  category: string | null;
-  status: 'active' | 'closed' | 'resolved';
-  endDate: Date | null;
-  resolutionSource: string | null;
-  metadata: Record<string, any>;
-  contracts: TransformedContract[];
-}
-
-export interface TransformedContract {
-  externalId: string;
-  name: string;
-  outcome: string;
-  currentPrice: string;
-  volume: string;
-  liquidity: string;
-  metadata: Record<string, any>;
-}
-
-export interface TransformedPriceHistory {
-  timestamp: Date;
-  price: string;
-  volume: string | null;
 }
 
 /**
@@ -103,7 +71,9 @@ export class KalshiService {
     private readonly httpService: HttpService,
     private readonly configService: ConfigService
   ) {
-    this.baseUrl = this.configService.get<string>('KALSHI_API_URL') || 'https://api.kalshi.com';
+    this.baseUrl =
+      this.configService.get<string>('KALSHI_API_URL') ||
+      'https://api.kalshi.com';
     this.apiKey = this.configService.get<string>('KALSHI_API_KEY');
   }
 
@@ -150,7 +120,9 @@ export class KalshiService {
       }
 
       this.setCache(cacheKey, transformed);
-      this.logger.log(`Successfully fetched ${transformed.length} markets from Kalshi`);
+      this.logger.log(
+        `Successfully fetched ${transformed.length} markets from Kalshi`
+      );
 
       return transformed;
     } catch (error) {
@@ -201,7 +173,9 @@ export class KalshiService {
     endTime?: Date
   ): Promise<TransformedPriceHistory[]> {
     try {
-      this.logger.log(`Fetching price history for market ${ticker} from Kalshi`);
+      this.logger.log(
+        `Fetching price history for market ${ticker} from Kalshi`
+      );
 
       const params: any = {};
       if (startTime) params.start_ts = Math.floor(startTime.getTime() / 1000);
@@ -209,17 +183,24 @@ export class KalshiService {
 
       // Kalshi API endpoint for market history
       const response = await firstValueFrom(
-        this.httpService.get(`${this.baseUrl}/trade-api/v2/markets/${ticker}/history`, {
-          params,
-          headers: this.getHeaders(),
-          timeout: 10000,
-        })
+        this.httpService.get(
+          `${this.baseUrl}/trade-api/v2/markets/${ticker}/history`,
+          {
+            params,
+            headers: this.getHeaders(),
+            timeout: 10000,
+          }
+        )
       );
 
       const history = response.data.history as KalshiPricePoint[];
-      const transformed = history.map((point) => this.transformPriceHistory(point));
+      const transformed = history.map((point) =>
+        this.transformPriceHistory(point)
+      );
 
-      this.logger.log(`Successfully fetched ${transformed.length} price points for market ${ticker}`);
+      this.logger.log(
+        `Successfully fetched ${transformed.length} price points for market ${ticker}`
+      );
 
       return transformed;
     } catch (error) {
@@ -237,9 +218,10 @@ export class KalshiService {
     if (event.markets) {
       for (const market of event.markets) {
         // Calculate current price (midpoint of bid/ask)
-        const yesPrice = market.yes_bid && market.yes_ask
-          ? ((market.yes_bid + market.yes_ask) / 2) / 100
-          : (market.last_price || 0) / 100;
+        const yesPrice =
+          market.yes_bid && market.yes_ask
+            ? (market.yes_bid + market.yes_ask) / 2 / 100
+            : (market.last_price || 0) / 100;
 
         contracts.push({
           externalId: market.ticker,
@@ -265,7 +247,10 @@ export class KalshiService {
       const firstMarket = event.markets[0];
       if (firstMarket.status === 'settled') {
         status = 'resolved';
-      } else if (firstMarket.status === 'closed' || firstMarket.status === 'finalized') {
+      } else if (
+        firstMarket.status === 'closed' ||
+        firstMarket.status === 'finalized'
+      ) {
         status = 'closed';
       }
     }
@@ -300,9 +285,10 @@ export class KalshiService {
    */
   private transformKalshiMarketToMarket(market: KalshiMarket): TransformedMarket {
     // Calculate current price (midpoint of bid/ask)
-    const yesPrice = market.yes_bid && market.yes_ask
-      ? ((market.yes_bid + market.yes_ask) / 2) / 100
-      : (market.last_price || 0) / 100;
+    const yesPrice =
+      market.yes_bid && market.yes_ask
+        ? (market.yes_bid + market.yes_ask) / 2 / 100
+        : (market.last_price || 0) / 100;
 
     const contract: TransformedContract = {
       externalId: market.ticker,
@@ -435,9 +421,13 @@ export class KalshiService {
         } else if (status === 404) {
           this.logger.warn(`Resource not found in ${method}: ${message}`);
         } else if (status >= 500) {
-          this.logger.error(`Kalshi API server error in ${method}: ${status} - ${message}`);
+          this.logger.error(
+            `Kalshi API server error in ${method}: ${status} - ${message}`
+          );
         } else {
-          this.logger.error(`Kalshi API error in ${method}: ${status} - ${message}`);
+          this.logger.error(
+            `Kalshi API error in ${method}: ${status} - ${message}`
+          );
         }
       } else if (error.request) {
         // Network error
