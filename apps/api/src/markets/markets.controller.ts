@@ -44,6 +44,14 @@ export class MarketsController {
     return this.marketsService.findOne(params.id);
   }
 
+  @Get(':id/contracts')
+  @ApiOperation({ summary: 'Get contracts for a specific market' })
+  @ApiResponse({ status: 200, description: 'List of contracts' })
+  @ApiResponse({ status: 404, description: 'Market not found' })
+  getContracts(@Param() params: MarketParamsDto) {
+    return this.marketsService.getContracts(params.id);
+  }
+
   @Get(':id/history')
   @ApiOperation({ summary: 'Get historical price data for charts' })
   @ApiQuery({ name: 'contractId', required: false, type: String })

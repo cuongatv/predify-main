@@ -1,11 +1,13 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpDown, ChevronUp, ChevronDown } from 'lucide-react';
+import { ArrowUpDown, ChevronUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PlatformBadge } from './PlatformLogo';
+import { ContractsList } from './ContractsList';
 import { formatVolume, formatDate } from '@/utils/format';
 import { useFilterStore, type SortBy, type SortOrder } from '@/stores/filter-store';
 import { cn } from '@/lib/utils';
@@ -17,6 +19,7 @@ interface MarketTableProps {
 }
 
 const columns = [
+  { key: 'expand', label: '', sortable: false, width: 'w-7', hidden: '' },
   { key: 'name', label: 'Market', sortable: true, width: 'flex-1 min-w-[180px]', hidden: '' },
   { key: 'platform', label: 'Source', sortable: false, width: 'w-[100px] lg:w-[140px]', hidden: '' },
   { key: 'volume', label: 'Volume', sortable: true, width: 'w-[100px] lg:w-[110px]', hidden: '' },
@@ -62,6 +65,7 @@ function SortButton({
 
 export function MarketTable({ markets, isLoading = false }: MarketTableProps) {
   const { sortBy, sortOrder, setSortBy, setSortOrder } = useFilterStore();
+  const [expandedMarketId, setExpandedMarketId] = useState<string | null>(null);
 
   const handleSort = (column: SortBy) => {
     if (sortBy === column) {
@@ -70,6 +74,12 @@ export function MarketTable({ markets, isLoading = false }: MarketTableProps) {
       setSortBy(column);
       setSortOrder('desc');
     }
+  };
+
+  const toggleExpand = (marketId: string, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setExpandedMarketId(expandedMarketId === marketId ? null : marketId);
   };
 
   if (isLoading) {
@@ -86,6 +96,7 @@ export function MarketTable({ markets, isLoading = false }: MarketTableProps) {
           {Array.from({ length: 10 }).map((_, i) => (
             <div key={i} className="px-4 py-3">
               <div className="flex items-center gap-4">
+                <Skeleton className="h-5 w-5" />
                 <Skeleton className="h-5 flex-1" />
                 <Skeleton className="h-5 w-[100px]" />
                 <Skeleton className="h-5 w-[120px]" />
@@ -121,9 +132,9 @@ export function MarketTable({ markets, isLoading = false }: MarketTableProps) {
                   currentOrder={sortOrder}
                   onSort={handleSort}
                 />
-              ) : (
+              ) : col.label ? (
                 <span className="font-medium">{col.label}</span>
-              )}
+              ) : null}
             </div>
           ))}
         </div>
@@ -131,62 +142,84 @@ export function MarketTable({ markets, isLoading = false }: MarketTableProps) {
 
       {/* Body */}
       <div className="divide-y divide-border">
-        {markets.map((market) => (
-          <Link
-            key={market.id}
-            href={`/markets/${market.id}`}
-            className="flex items-center gap-2 lg:gap-4 px-4 py-3 hover:bg-muted/50 transition-colors min-w-fit"
-          >
-            {/* Market name */}
-            <div className="flex-1 min-w-[180px]">
-              <p className="font-medium text-foreground line-clamp-2 text-sm">
-                {market.name}
-              </p>
-            </div>
+        {markets.map((market) => {
+          const isExpanded = expandedMarketId === market.id;
 
-            {/* Platform */}
-            <div className="w-[100px] lg:w-[140px]">
-              <PlatformBadge platform={market.platform} />
-            </div>
+          return (
+            <div key={market.id}>
+              <div className="flex items-center gap-2 lg:gap-4 px-4 py-3 hover:bg-muted/50 transition-colors min-w-fit">
+                {/* Expand button */}
+                <button
+                  onClick={(e) => toggleExpand(market.id, e)}
+                  className="w-7 h-7 flex items-center justify-center rounded hover:bg-muted transition-colors"
+                  aria-label={isExpanded ? 'Collapse' : 'Expand'}
+                >
+                  <ChevronRight
+                    className={cn(
+                      'h-4 w-4 transition-transform duration-200',
+                      isExpanded && 'rotate-90'
+                    )}
+                  />
+                </button>
 
-            {/* Volume */}
-            <div className="w-[100px] lg:w-[110px]">
-              <span className="text-sm text-foreground">
-                {formatVolume(market.totalVolume)}
-              </span>
-            </div>
+                {/* Market name - clickable link */}
+                <Link
+                  href={`/markets/${market.id}`}
+                  className="flex-1 min-w-[180px]"
+                >
+                  <p className="font-medium text-foreground line-clamp-2 text-sm hover:underline">
+                    {market.name}
+                  </p>
+                </Link>
 
-            {/* Open Interest - hidden on smaller screens */}
-            <div className="w-[110px] hidden xl:flex">
-              <span className="text-sm text-foreground">
-                {formatVolume(market.totalLiquidity)}
-              </span>
-            </div>
+                {/* Platform */}
+                <div className="w-[100px] lg:w-[140px]">
+                  <PlatformBadge platform={market.platform} />
+                </div>
 
-            {/* End date */}
-            <div className="w-[90px] lg:w-[100px]">
-              <span className="text-sm text-muted-foreground">
-                {market.endDate ? formatDate(market.endDate, 'short') : '-'}
-              </span>
-            </div>
+                {/* Volume */}
+                <div className="w-[100px] lg:w-[110px]">
+                  <span className="text-sm text-foreground">
+                    {formatVolume(market.totalVolume)}
+                  </span>
+                </div>
 
-            {/* Category/Tags */}
-            <div className="w-[100px] lg:w-[120px]">
-              {market.category && (
-                <Badge variant="outline" className="text-xs">
-                  {market.category}
-                </Badge>
-              )}
-            </div>
+                {/* Open Interest - hidden on smaller screens */}
+                <div className="w-[110px] hidden xl:flex">
+                  <span className="text-sm text-foreground">
+                    {formatVolume(market.totalLiquidity)}
+                  </span>
+                </div>
 
-            {/* Description - hidden on smaller screens */}
-            <div className="w-[180px] 2xl:w-[250px] hidden 2xl:flex">
-              <p className="text-sm text-muted-foreground line-clamp-1">
-                {market.description || '-'}
-              </p>
+                {/* End date */}
+                <div className="w-[90px] lg:w-[100px]">
+                  <span className="text-sm text-muted-foreground">
+                    {market.endDate ? formatDate(market.endDate, 'short') : '-'}
+                  </span>
+                </div>
+
+                {/* Category/Tags */}
+                <div className="w-[100px] lg:w-[120px]">
+                  {market.category && (
+                    <Badge variant="outline" className="text-xs">
+                      {market.category}
+                    </Badge>
+                  )}
+                </div>
+
+                {/* Description - hidden on smaller screens */}
+                <div className="w-[180px] 2xl:w-[250px] hidden 2xl:flex">
+                  <p className="text-sm text-muted-foreground line-clamp-1">
+                    {market.description || '-'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Expanded contracts */}
+              {isExpanded && <ContractsList marketId={market.id} />}
             </div>
-          </Link>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

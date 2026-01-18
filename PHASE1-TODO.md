@@ -49,6 +49,18 @@
   - Handle 404 if market not found
 - [x] Add ID validation (UUID format) using Zod
 
+### GET /api/markets/:id/contracts - Market Contracts (for expandable row)
+
+- [ ] Add `getContracts(id)` method in `apps/api/src/markets/markets.service.ts`
+  - Query contracts table filtered by market_id
+  - Return contract name, current price, volume, liquidity
+  - Include latest price data
+- [ ] Add controller endpoint `@Get(':id/contracts')` in `apps/api/src/markets/markets.controller.ts`
+  - Accept market ID parameter
+  - Call service method
+  - Handle 404 if market not found
+- [ ] Create response DTO for contracts list
+
 ### GET /api/markets/:id/history - Historical Data
 
 - [x] Add `getHistory(id, params)` method in `apps/api/src/markets/markets.service.ts`
@@ -109,10 +121,6 @@
   - Handle network timeouts
   - Handle invalid responses
 - [x] Add request caching to avoid excessive API calls (5 min TTL)
-- [ ] Test Polymarket integration
-  - Test fetching markets list
-  - Test fetching individual market
-  - Test data transformation accuracy
 
 ### Kalshi API Integration
 - [x] Review Kalshi API documentation (https://docs.kalshi.com/welcome)
@@ -138,11 +146,6 @@
   - ~~Handle authentication errors~~ - No longer needed
   - Handle network timeouts
 - [x] Add request caching (5 min TTL)
-- [ ] Test Kalshi integration
-  - ~~Test authentication flow~~ - No longer needed
-  - Test fetching markets list
-  - Test fetching individual market
-  - Test data transformation accuracy
 
 ### Data Aggregation & Sync
 - [x] Create `MarketAggregatorService` to unify data from both platforms
@@ -173,19 +176,12 @@
   - POST /sync/schedule/stop - stop scheduled sync
 
 ### Error Handling & Resilience
+
 - [ ] Implement retry logic with exponential backoff
 - [ ] Add circuit breaker pattern for failing APIs
 - [x] Create fallback mechanisms (use cached data if API is down)
 - [ ] Set up monitoring/alerts for integration failures
 - [x] Handle partial failures (one platform down, other working) - uses `Promise.allSettled`
-
-### Testing & Validation
-- [ ] Create integration tests for Polymarket service
-- [ ] Create integration tests for Kalshi service
-- [ ] Test aggregator with mock API responses
-- [ ] Test data transformation and normalization
-- [ ] Verify database persistence after sync
-- [ ] Test error scenarios (API down, rate limits, etc.)
 
 ## Frontend Pages (Mobile-First)
 
@@ -371,6 +367,11 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
   - Columns: Market, Source, Volume, Open Interest, Ends, Tags, Description
   - Responsive column visibility (Open Interest on xl, Description on 2xl)
   - Sortable columns
+- [ ] Implement expandable row with contract details
+  - **Figma Design**: <https://www.figma.com/design/OI9tVE899RnmzgbVz2QY3Q/predify?node-id=62-4378&m=dev>
+  - Show contracts list when row is expanded
+  - Display contract name, current price, volume for each contract
+  - Add expand/collapse toggle button on each row
 - [x] Create `StatsCard.tsx` component
   - Total value display
   - Platform breakdown with progress bars
@@ -381,8 +382,6 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 - [ ] Implement touch-friendly tap targets (min 44x44px)
 - [ ] Add proper spacing for mobile readability
 - [ ] Use responsive typography (text-sm on mobile, text-base on desktop)
-- [ ] Test on mobile viewport (320px, 375px, 414px)
-- [ ] Test on tablet viewport (768px, 1024px)
 - [ ] Optimize for thumb navigation zones
 
 #### Functionality
@@ -394,7 +393,7 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 - [ ] Add filter chips to show active filters
 - [x] Add loading states with skeletons
 - [x] Add error boundary for failed requests
-- [x] Test with empty state (no markets)
+- [x] Handle empty state (no markets)
 
 ### Market Detail Page - /markets/[id]
 
@@ -461,7 +460,6 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 - [ ] Implement swipeable tabs for different sections (optional)
 - [ ] Use collapsible sections to save space on mobile
 - [ ] Ensure chart is scrollable/zoomable on mobile
-- [ ] Test touch interactions (tap, swipe, pinch)
 - [ ] Optimize chart performance on mobile devices
 
 #### Functionality
@@ -469,7 +467,6 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 - [ ] Implement time range selector for chart
 - [ ] Add refresh button to reload data
 - [ ] Handle 404 for invalid market IDs (use not-found.tsx)
-- [ ] Test with various market data scenarios
 
 ### Shared Utilities
 
@@ -481,17 +478,6 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 - [x] Move API utilities to `apps/web/src/lib/api.ts` (created in setup section)
   - Error handling utilities
   - Request/response interceptors (if needed)
-
-### Testing & Optimization
-
-- [ ] Test on real mobile devices (iOS and Android)
-- [ ] Test on various screen sizes (320px to 1920px)
-- [ ] Verify touch targets meet accessibility guidelines
-- [ ] Test with slow 3G network (throttling)
-- [ ] Optimize images and assets for mobile
-- [ ] Test loading states and error states
-- [ ] Verify keyboard navigation works (accessibility)
-- [ ] Test with screen readers (basic accessibility)
 
 ## Database
 
@@ -558,23 +544,9 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 
 - [x] Test database connection from API
 - [x] Verify Drizzle ORM configuration in `apps/api/`
-- [ ] Run `bun drizzle:studio` to verify Drizzle setup
 
-### API Integration Testing
+### API Authentication
 
-- [ ] Create test script to fetch from Polymarket API
-- [ ] Verify Polymarket API response structure
-- [ ] Create test script to fetch from Kalshi API
-- [ ] Verify Kalshi API response structure
 - [x] Document any API authentication requirements
   - Polymarket: No authentication required
   - Kalshi: No authentication required (using elections API endpoint)
-- [ ] Test error handling for failed API calls
-
-### Development Server Testing
-
-- [ ] Start API server with `bun dev:api`
-- [ ] Verify API running on <http://localhost:3333>
-- [ ] Start web server with `bun dev:web`
-- [ ] Verify web running on <http://localhost:3000>
-- [ ] Test API connection from web frontend

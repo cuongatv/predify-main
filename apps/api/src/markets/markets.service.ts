@@ -176,6 +176,30 @@ export class MarketsService {
     };
   }
 
+  async getContracts(marketId: string) {
+    const market = await this.db.query.markets.findFirst({
+      where: eq(schema.markets.id, marketId),
+    });
+
+    if (!market) {
+      throw new NotFoundException(`Market with ID "${marketId}" not found`);
+    }
+
+    const contracts = await this.db
+      .select({
+        id: schema.contracts.id,
+        name: schema.contracts.name,
+        currentPrice: schema.contracts.currentPrice,
+        volume: schema.contracts.volume,
+        liquidity: schema.contracts.liquidity,
+        outcome: schema.contracts.outcome,
+      })
+      .from(schema.contracts)
+      .where(eq(schema.contracts.marketId, marketId));
+
+    return { marketId, contracts };
+  }
+
   private getSortColumn(sort: string) {
     const sortMap: Record<string, typeof schema.markets.createdAt> = {
       createdAt: schema.markets.createdAt,
