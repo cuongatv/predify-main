@@ -58,12 +58,13 @@ interface KalshiPricePoint {
 
 /**
  * Service for integrating with Kalshi API
+ * Uses the unauthenticated elections API endpoint for market data
+ * @see https://docs.kalshi.com/getting_started/quick_start_market_data
  */
 @Injectable()
 export class KalshiService {
   private readonly logger = new Logger(KalshiService.name);
   private readonly baseUrl: string;
-  private readonly apiKey: string | undefined;
   private readonly cacheMap = new Map<string, { data: any; expiry: number }>();
   private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
@@ -71,10 +72,10 @@ export class KalshiService {
     private readonly httpService: HttpService,
     private readonly configService: ConfigService
   ) {
+    // Use the elections API endpoint for unauthenticated market data access
     this.baseUrl =
       this.configService.get<string>('KALSHI_API_URL') ||
-      'https://api.kalshi.com';
-    this.apiKey = this.configService.get<string>('KALSHI_API_KEY');
+      'https://api.elections.kalshi.com/trade-api/v2';
   }
 
   /**
@@ -94,13 +95,13 @@ export class KalshiService {
       // Kalshi API endpoint for events (which contain markets)
       const params: any = {
         limit,
-        status: 'active',
+        status: 'open',
         with_nested_markets: true,
       };
       if (cursor) params.cursor = cursor;
 
       const response = await firstValueFrom(
-        this.httpService.get(`${this.baseUrl}/trade-api/v2/events`, {
+        this.httpService.get(`${this.baseUrl}/events`, {
           params,
           headers: this.getHeaders(),
           timeout: 10000,
@@ -146,7 +147,7 @@ export class KalshiService {
 
       // Kalshi API endpoint for a specific market
       const response = await firstValueFrom(
-        this.httpService.get(`${this.baseUrl}/trade-api/v2/markets/${ticker}`, {
+        this.httpService.get(`${this.baseUrl}/markets/${ticker}`, {
           headers: this.getHeaders(),
           timeout: 10000,
         })
@@ -183,14 +184,11 @@ export class KalshiService {
 
       // Kalshi API endpoint for market history
       const response = await firstValueFrom(
-        this.httpService.get(
-          `${this.baseUrl}/trade-api/v2/markets/${ticker}/history`,
-          {
-            params,
-            headers: this.getHeaders(),
-            timeout: 10000,
-          }
-        )
+        this.httpService.get(`${this.baseUrl}/markets/${ticker}/history`, {
+          params,
+          headers: this.getHeaders(),
+          timeout: 10000,
+        })
       );
 
       const history = response.data.history as KalshiPricePoint[];
@@ -358,18 +356,13 @@ export class KalshiService {
   }
 
   /**
-   * Get HTTP headers for Kalshi API
+   * Get HTTP headers for Kalshi API (unauthenticated)
    */
   private getHeaders(): Record<string, string> {
-    const headers: Record<string, string> = {
+    return {
       'Content-Type': 'application/json',
+      Accept: 'application/json',
     };
-
-    if (this.apiKey) {
-      headers['Authorization'] = `Bearer ${this.apiKey}`;
-    }
-
-    return headers;
   }
 
   /**
