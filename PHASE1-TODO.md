@@ -117,6 +117,8 @@
 ### Kalshi API Integration
 - [x] Review Kalshi API documentation (https://docs.kalshi.com/welcome)
 - [x] Check authentication requirements (API keys, OAuth)
+  - **Updated**: Now using unauthenticated elections API (https://api.elections.kalshi.com/trade-api/v2)
+  - See: https://docs.kalshi.com/getting_started/quick_start_market_data
 - [x] Identify required endpoints:
   - Markets/events list endpoint
   - Market detail endpoint
@@ -125,19 +127,19 @@
   - Method: `fetchMarkets()` - get all active markets
   - Method: `fetchMarketById(id)` - get market details
   - Method: `fetchPriceHistory(id)` - get historical data
-- [x] Implement authentication flow (Bearer token)
-- [x] Implement HTTP requests with proper headers and auth
+- [x] ~~Implement authentication flow (Bearer token)~~ - No longer needed (unauthenticated API)
+- [x] Implement HTTP requests with proper headers
 - [x] Map Kalshi response to internal data structure
   - Transform market data to match `markets` table schema
   - Transform contract data to match `contracts` table schema
   - Transform price data to match `prices` table schema
 - [x] Add error handling for API failures
   - Handle rate limiting
-  - Handle authentication errors
+  - ~~Handle authentication errors~~ - No longer needed
   - Handle network timeouts
 - [x] Add request caching (5 min TTL)
 - [ ] Test Kalshi integration
-  - Test authentication flow
+  - ~~Test authentication flow~~ - No longer needed
   - Test fetching markets list
   - Test fetching individual market
   - Test data transformation accuracy
@@ -329,14 +331,15 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 - [x] Create `apps/web/src/app/markets/page.tsx` (placeholder)
 - [ ] Add SEO meta tags using Next.js Metadata API
   - Title, description, Open Graph tags
-- [ ] Implement responsive layout (mobile-first: 320px-768px)
+- [x] Implement responsive layout (mobile-first: 320px-768px)
   - Single column on mobile
   - 2 columns on tablet (768px+)
   - 3 columns on desktop (1024px+)
+  - Max-width 1280px container for desktop
 
 #### Data Fetching & State
 
-- [ ] Create `apps/web/src/hooks/useMarkets.ts` hook
+- [x] Create `apps/web/src/hooks/useMarkets.ts` hook
   - Use TanStack Query to fetch from `/api/markets`
   - Implement pagination logic
   - Handle loading and error states
@@ -348,21 +351,30 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 
 #### UI Components
 
-- [ ] Create `MarketCard.tsx` component
+- [x] Create `MarketCard.tsx` component
   - Market title/question (truncated on mobile)
   - Current price/probability display
   - Volume indicator
   - Platform badge (Polymarket/Kalshi)
   - Category badge
   - Tap/click to navigate to detail
-- [ ] Create `MarketFilters.tsx` component (mobile-optimized)
+- [x] Create `MarketFilters.tsx` component (mobile-optimized)
   - Platform filter buttons/chips
   - Category dropdown/sheet on mobile
   - Sort dropdown
-- [ ] Create `MarketList.tsx` container component
+  - Responsive layout for desktop (600px search, side-by-side filters)
+- [x] Create `MarketList.tsx` container component
   - Render market cards in grid
   - Handle empty states
   - Show loading skeletons
+- [x] Create `MarketTable.tsx` component for desktop view
+  - Columns: Market, Source, Volume, Open Interest, Ends, Tags, Description
+  - Responsive column visibility (Open Interest on xl, Description on 2xl)
+  - Sortable columns
+- [x] Create `StatsCard.tsx` component
+  - Total value display
+  - Platform breakdown with progress bars
+  - Responsive padding and typography
 
 #### Mobile-First Styling
 
@@ -375,12 +387,14 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 
 #### Functionality
 
-- [ ] Implement infinite scroll or pagination
+- [x] Implement infinite scroll or pagination
+  - Pagination component with page numbers
+  - Results count display
 - [ ] Add pull-to-refresh on mobile (optional)
 - [ ] Add filter chips to show active filters
-- [ ] Add loading states with skeletons
-- [ ] Add error boundary for failed requests
-- [ ] Test with empty state (no markets)
+- [x] Add loading states with skeletons
+- [x] Add error boundary for failed requests
+- [x] Test with empty state (no markets)
 
 ### Market Detail Page - /markets/[id]
 
@@ -527,33 +541,40 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 - [x] Verify Nx workspace setup (`bun nx --version`)
 
 ### Environment Variables - API (apps/api/.env)
+
 - [x] Copy `apps/api/.env.example` to `apps/api/.env`
 - [x] Set `DATABASE_URL=postgresql://user:password@localhost:5432/predify`
 - [x] Set `POLYMARKET_API_URL=https://gamma-api.polymarket.com`
-- [x] Set `KALSHI_API_URL=https://api.kalshi.com`
-- [ ] Add API keys if required (check API documentation)
+- [x] Set `KALSHI_API_URL=https://api.elections.kalshi.com/trade-api/v2` (unauthenticated API)
+- [x] ~~Add API keys if required~~ - Kalshi API key no longer needed (using unauthenticated endpoint)
 - [x] Set `PORT=3333` for API server
 
 ### Environment Variables - Web (apps/web/.env)
+
 - [x] Copy `apps/web/.env.example` to `apps/web/.env`
 - [x] Set `NEXT_PUBLIC_API_URL=http://localhost:3333`
 
 ### Database Connection
+
 - [x] Test database connection from API
 - [x] Verify Drizzle ORM configuration in `apps/api/`
 - [ ] Run `bun drizzle:studio` to verify Drizzle setup
 
 ### API Integration Testing
+
 - [ ] Create test script to fetch from Polymarket API
 - [ ] Verify Polymarket API response structure
 - [ ] Create test script to fetch from Kalshi API
 - [ ] Verify Kalshi API response structure
-- [ ] Document any API authentication requirements
+- [x] Document any API authentication requirements
+  - Polymarket: No authentication required
+  - Kalshi: No authentication required (using elections API endpoint)
 - [ ] Test error handling for failed API calls
 
 ### Development Server Testing
+
 - [ ] Start API server with `bun dev:api`
-- [ ] Verify API running on http://localhost:3333
+- [ ] Verify API running on <http://localhost:3333>
 - [ ] Start web server with `bun dev:web`
-- [ ] Verify web running on http://localhost:3000
+- [ ] Verify web running on <http://localhost:3000>
 - [ ] Test API connection from web frontend
