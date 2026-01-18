@@ -44,8 +44,8 @@ export function MarketsContent() {
     <div className="min-h-screen bg-background">
       {/* Dark Header Section */}
       <div className="bg-foreground text-background">
-        <div className="container mx-auto max-w-6xl px-4 py-5">
-          <h1 className="text-2xl md:text-3xl font-bold mb-1">Markets</h1>
+        <div className="mx-auto max-w-[1280px] px-4 md:px-8 py-5">
+          <h1 className="text-2xl md:text-4xl font-bold mb-1">Markets</h1>
           <p className="text-muted-foreground text-sm md:text-base">
             Explore prediction markets across Polymarket, Kalshi, and Limitless
           </p>
@@ -53,13 +53,13 @@ export function MarketsContent() {
       </div>
 
       {/* Main Content */}
-      <div className="container mx-auto max-w-6xl px-4 py-6">
+      <div className="mx-auto max-w-[1280px] px-4 md:px-8 py-6 lg:py-8">
         {/* Stats Cards */}
-        <section className="mb-8">
-          <h2 className="text-lg font-semibold text-foreground mb-4">
+        <section className="mb-8 lg:mb-14">
+          <h2 className="text-lg lg:text-2xl font-semibold text-foreground mb-4 lg:mb-6">
             Active Markets
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6">
             <StatsCard
               title="Total Volume"
               value={statsData?.totalVolume ?? 0}
@@ -95,12 +95,12 @@ export function MarketsContent() {
 
         {/* All Markets Section */}
         <section>
-          <h2 className="text-lg font-semibold text-foreground mb-4">
+          <h2 className="text-lg lg:text-2xl font-semibold text-foreground mb-4 lg:mb-6">
             All Markets
           </h2>
 
           {/* Filters */}
-          <MarketFilters className="mb-4" />
+          <MarketFilters className="mb-4 lg:mb-6" />
 
           {/* Markets List */}
           {marketsError ? (

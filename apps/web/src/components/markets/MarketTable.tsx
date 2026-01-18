@@ -17,11 +17,13 @@ interface MarketTableProps {
 }
 
 const columns = [
-  { key: 'name', label: 'Market', sortable: true, width: 'flex-1 min-w-[200px]' },
-  { key: 'platform', label: 'Source', sortable: false, width: 'w-[100px]' },
-  { key: 'volume', label: 'Volume', sortable: true, width: 'w-[120px]' },
-  { key: 'endDate', label: 'Ends', sortable: true, width: 'w-[100px]' },
-  { key: 'category', label: 'Tags', sortable: false, width: 'w-[120px]' },
+  { key: 'name', label: 'Market', sortable: true, width: 'flex-1 min-w-[180px]', hidden: '' },
+  { key: 'platform', label: 'Source', sortable: false, width: 'w-[100px] lg:w-[140px]', hidden: '' },
+  { key: 'volume', label: 'Volume', sortable: true, width: 'w-[100px] lg:w-[110px]', hidden: '' },
+  { key: 'openInterest', label: 'Open Interest', sortable: true, width: 'w-[110px]', hidden: 'hidden xl:flex' },
+  { key: 'endDate', label: 'Ends', sortable: true, width: 'w-[90px] lg:w-[100px]', hidden: '' },
+  { key: 'category', label: 'Tags', sortable: false, width: 'w-[100px] lg:w-[120px]', hidden: '' },
+  { key: 'description', label: 'Description', sortable: false, width: 'w-[180px] 2xl:w-[250px]', hidden: 'hidden 2xl:flex' },
 ] as const;
 
 function SortButton({
@@ -106,12 +108,12 @@ export function MarketTable({ markets, isLoading = false }: MarketTableProps) {
   }
 
   return (
-    <div className="rounded-lg border border-border overflow-hidden">
+    <div className="rounded-lg border border-border overflow-hidden overflow-x-auto">
       {/* Header */}
       <div className="bg-muted/50 px-4 py-3 border-b border-border hidden md:block">
-        <div className="flex items-center gap-4 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2 lg:gap-4 text-sm text-muted-foreground min-w-fit">
           {columns.map((col) => (
-            <div key={col.key} className={col.width}>
+            <div key={col.key} className={cn(col.width, col.hidden)}>
               {col.sortable ? (
                 <SortButton
                   column={col.key}
@@ -133,41 +135,55 @@ export function MarketTable({ markets, isLoading = false }: MarketTableProps) {
           <Link
             key={market.id}
             href={`/markets/${market.id}`}
-            className="flex items-center gap-4 px-4 py-3 hover:bg-muted/50 transition-colors"
+            className="flex items-center gap-2 lg:gap-4 px-4 py-3 hover:bg-muted/50 transition-colors min-w-fit"
           >
             {/* Market name */}
-            <div className="flex-1 min-w-[200px]">
-              <p className="font-medium text-foreground line-clamp-2">
+            <div className="flex-1 min-w-[180px]">
+              <p className="font-medium text-foreground line-clamp-2 text-sm">
                 {market.name}
               </p>
             </div>
 
             {/* Platform */}
-            <div className="w-[100px] hidden md:block">
+            <div className="w-[100px] lg:w-[140px]">
               <PlatformBadge platform={market.platform} />
             </div>
 
             {/* Volume */}
-            <div className="w-[120px]">
+            <div className="w-[100px] lg:w-[110px]">
               <span className="text-sm text-foreground">
                 {formatVolume(market.totalVolume)}
               </span>
             </div>
 
+            {/* Open Interest - hidden on smaller screens */}
+            <div className="w-[110px] hidden xl:flex">
+              <span className="text-sm text-foreground">
+                {formatVolume(market.totalLiquidity)}
+              </span>
+            </div>
+
             {/* End date */}
-            <div className="w-[100px] hidden md:block">
+            <div className="w-[90px] lg:w-[100px]">
               <span className="text-sm text-muted-foreground">
                 {market.endDate ? formatDate(market.endDate, 'short') : '-'}
               </span>
             </div>
 
             {/* Category/Tags */}
-            <div className="w-[120px] hidden md:block">
+            <div className="w-[100px] lg:w-[120px]">
               {market.category && (
                 <Badge variant="outline" className="text-xs">
                   {market.category}
                 </Badge>
               )}
+            </div>
+
+            {/* Description - hidden on smaller screens */}
+            <div className="w-[180px] 2xl:w-[250px] hidden 2xl:flex">
+              <p className="text-sm text-muted-foreground line-clamp-1">
+                {market.description || '-'}
+              </p>
             </div>
           </Link>
         ))}

@@ -25,26 +25,26 @@ export function MarketFilters({ className }: MarketFiltersProps) {
     useFilterStore();
 
   return (
-    <div className={cn('flex flex-col gap-3 md:flex-row md:items-center', className)}>
+    <div className={cn('flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between', className)}>
       {/* Search input */}
-      <div className="relative flex-1 max-w-md">
+      <div className="relative flex-1 max-w-full lg:max-w-[600px]">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           type="text"
-          placeholder="Search markets..."
+          placeholder="Search terms..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="pl-9 h-9"
+          className="pl-9 h-10"
         />
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 lg:gap-4">
         {/* Status filter */}
         <Select
           value={status}
           onValueChange={(value) => setStatus(value as MarketStatus)}
         >
-          <SelectTrigger className="w-[130px] h-9">
+          <SelectTrigger className="w-[120px] lg:w-[180px] h-10">
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
@@ -59,7 +59,7 @@ export function MarketFilters({ className }: MarketFiltersProps) {
           value={platform}
           onValueChange={(value) => setPlatform(value as Platform)}
         >
-          <SelectTrigger className="w-[140px] h-9">
+          <SelectTrigger className="w-[130px] lg:w-[180px] h-10">
             <SelectValue placeholder="Source" />
           </SelectTrigger>
           <SelectContent>

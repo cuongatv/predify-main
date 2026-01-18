@@ -324,6 +324,8 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 
 ### Market Index Page - /markets
 
+**Figma Design**: <https://www.figma.com/design/OI9tVE899RnmzgbVz2QY3Q/predify?node-id=23-4119&m=dev>
+
 - [x] Create `apps/web/src/app/markets/page.tsx` (placeholder)
 - [ ] Add SEO meta tags using Next.js Metadata API
   - Title, description, Open Graph tags
