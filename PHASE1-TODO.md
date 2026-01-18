@@ -241,22 +241,22 @@ Use Figma MCP tools to extract design tokens, styles, and component specificatio
 ### Project Setup & Dependencies
 
 - [x] Verify Next.js App Router setup in `apps/web/`
-- [ ] Verify shadcn/ui components installed
+- [x] Verify shadcn/ui components installed
 - [x] Verify Tailwind CSS configured with mobile-first breakpoints
-- [ ] Install TanStack Query (React Query) for data fetching
-- [ ] Install Zustand for state management
-- [ ] Install Recharts for chart visualization
-- [ ] Verify Lucide React for icons
+- [x] Install TanStack Query (React Query) for data fetching
+- [x] Install Zustand for state management
+- [x] Install Recharts for chart visualization
+- [x] Verify Lucide React for icons
 - [x] Validate `NEXT_PUBLIC_API_URL` environment variable at build time
 
 ### TanStack Query & API Client Setup
 
-- [ ] Create `apps/web/src/lib/query-client.ts`
+- [x] Create `apps/web/src/lib/query-client.ts`
   - Configure QueryClient with default options (staleTime, cacheTime, retry)
-- [ ] Create `apps/web/src/providers/query-provider.tsx`
+- [x] Create `apps/web/src/providers/query-provider.tsx`
   - Wrap app with QueryClientProvider
-- [ ] Update `apps/web/src/app/layout.tsx` to include QueryProvider
-- [ ] Create `apps/web/src/lib/api.ts`
+- [x] Update `apps/web/src/app/layout.tsx` to include QueryProvider
+- [x] Create `apps/web/src/lib/api.ts`
   - Configure API base URL from `NEXT_PUBLIC_API_URL`
   - Create typed fetch wrapper with error handling
   - Handle common error responses (400, 404, 500)
@@ -279,26 +279,26 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 
 #### shadcn/ui Setup
 
-- [ ] Initialize shadcn/ui: `bunx shadcn-ui@latest init`
-- [ ] Add required components using CLI:
-  - `bunx shadcn-ui@latest add card`
-  - `bunx shadcn-ui@latest add badge`
-  - `bunx shadcn-ui@latest add skeleton`
-  - `bunx shadcn-ui@latest add button`
-  - `bunx shadcn-ui@latest add input`
-  - `bunx shadcn-ui@latest add select`
-  - `bunx shadcn-ui@latest add dropdown-menu`
-  - `bunx shadcn-ui@latest add sheet` (for mobile navigation)
+- [x] Initialize shadcn/ui: `bunx shadcn@latest init`
+- [x] Add required components using CLI:
+  - `bunx shadcn@latest add card`
+  - `bunx shadcn@latest add badge`
+  - `bunx shadcn@latest add skeleton`
+  - `bunx shadcn@latest add button`
+  - `bunx shadcn@latest add input`
+  - `bunx shadcn@latest add select`
+  - `bunx shadcn@latest add dropdown-menu`
+  - `bunx shadcn@latest add sheet` (for mobile navigation)
 - [ ] Customize shadcn/ui theme in `components.json` to match Figma tokens
 
 #### Custom Layout Components
 
-- [ ] Create `apps/web/src/components/layout/` directory
-- [ ] Create `Header.tsx` component (mobile-first, using shadcn/ui Sheet for mobile menu)
+- [x] Create `apps/web/src/components/layout/` directory
+- [x] Create `Header.tsx` component (mobile-first, using shadcn/ui Sheet for mobile menu)
   - Logo/brand
   - Navigation menu (hamburger on mobile)
   - Search functionality (optional Phase 1)
-- [ ] Create `Footer.tsx` component
+- [x] Create `Footer.tsx` component
 - [ ] Create `Layout.tsx` wrapper component
 - [ ] Create `apps/web/src/components/ui/ErrorState.tsx`
   - Display error message with retry button (use shadcn/ui Button)
@@ -309,15 +309,15 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 
 ### Routing & Navigation
 
-- [ ] Create `apps/web/src/app/page.tsx` with redirect to `/markets`
+- [x] Create `apps/web/src/app/page.tsx` with redirect to `/markets`
   - Use `redirect()` from `next/navigation`
-- [ ] Create `apps/web/src/app/not-found.tsx` for 404 page
+- [x] Create `apps/web/src/app/not-found.tsx` for 404 page
   - Mobile-friendly design
   - Link back to markets page
 
 ### Market Index Page - /markets
 
-- [ ] Create `apps/web/src/app/markets/page.tsx`
+- [x] Create `apps/web/src/app/markets/page.tsx` (placeholder)
 - [ ] Add SEO meta tags using Next.js Metadata API
   - Title, description, Open Graph tags
 - [ ] Implement responsive layout (mobile-first: 320px-768px)
@@ -331,7 +331,7 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
   - Use TanStack Query to fetch from `/api/markets`
   - Implement pagination logic
   - Handle loading and error states
-- [ ] Create `apps/web/src/stores/filterStore.ts` (Zustand store)
+- [x] Create `apps/web/src/stores/filter-store.ts` (Zustand store)
   - Platform filter (all/polymarket/kalshi)
   - Category filter
   - Sort options (volume, activity, date)
@@ -450,12 +450,12 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 
 ### Shared Utilities
 
-- [ ] Create `apps/web/src/utils/format.ts`
+- [x] Create `apps/web/src/utils/format.ts`
   - `formatPrice()` - format prices/probabilities
   - `formatVolume()` - format large numbers (1K, 1M)
   - `formatDate()` - format timestamps
   - `formatPercentageChange()` - format +/- changes
-- [ ] Move API utilities to `apps/web/src/lib/api.ts` (created in setup section)
+- [x] Move API utilities to `apps/web/src/lib/api.ts` (created in setup section)
   - Error handling utilities
   - Request/response interceptors (if needed)
 

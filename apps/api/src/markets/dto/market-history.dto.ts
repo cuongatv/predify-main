@@ -4,8 +4,8 @@ import { z } from 'zod';
 export const MarketHistorySchema = z
   .object({
     contractId: z.string().uuid().optional(),
-    startDate: z.coerce.date().optional(),
-    endDate: z.coerce.date().optional(),
+    startDate: z.iso.date().optional(),
+    endDate: z.iso.date().optional(),
     interval: z.enum(['1h', '1d', '1w']).default('1d'),
   })
   .refine(
