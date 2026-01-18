@@ -397,76 +397,67 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 
 ### Market Detail Page - /markets/[id]
 
-- [ ] Create `apps/web/src/app/markets/[id]/page.tsx`
-- [ ] Create `apps/web/src/app/markets/[id]/not-found.tsx` for invalid market IDs
-- [ ] Add dynamic SEO meta tags using `generateMetadata` function
+- [x] Create `apps/web/src/app/markets/[id]/page.tsx`
+- [x] Create `apps/web/src/app/markets/[id]/not-found.tsx` for invalid market IDs
+- [x] Add dynamic SEO meta tags using `generateMetadata` function
   - Market title as page title
   - Market description for meta description
-  - Open Graph tags for social sharing
-- [ ] Implement mobile-first layout
+  - ~~Open Graph tags for social sharing~~ (deferred)
+- [x] Implement mobile-first layout
   - Stacked sections on mobile
-  - Sidebar layout on desktop (optional Phase 1)
+  - ~~Sidebar layout on desktop~~ (not in current design)
 
 #### Data Fetching
 
-- [ ] Create `apps/web/src/hooks/useMarket.ts` hook
+- [x] Create `apps/web/src/hooks/useMarketDetail.ts` hook
   - Fetch from `/api/markets/:id`
   - Handle loading and error states
   - Trigger `notFound()` for 404 responses
-- [ ] Create `apps/web/src/hooks/useMarketHistory.ts` hook
+- [x] Create `apps/web/src/hooks/useMarketHistory.ts` hook
   - Fetch from `/api/markets/:id/history`
-  - Support different time ranges (24h, 7d, 30d)
+  - Support different time intervals (1h, 1d, 1w)
 
 #### UI Components - Market Header
 
-- [ ] Create `MarketHeader.tsx` component
-  - Back button (mobile)
-  - Market question/title (multi-line on mobile)
-  - Platform and category badges
-  - Share button (optional)
+- [x] Create `MarketDetailHeader.tsx` component
+  - Back button to /markets
+  - Market question/title
+  - Platform badge and status badge
+  - Stats cards (Volume, Open Interest, Ends)
+  - Category tags
+  - Expandable description
 
-#### UI Components - Price Display
+#### UI Components - Market Summary (Horizontal Bar Charts)
 
-- [ ] Create `PriceCard.tsx` component
-  - Current probability/price (large, prominent)
-  - Price change indicator (+/- with color)
+- [x] Create `MarketSummaryCard.tsx` component
+  - Current prices per contract (percentage display)
+  - Volume per contract
+  - Open Interest per contract
+  - Horizontal bar chart visualization
+
+#### UI Components - Contract Cards
+
+- [x] Create `ContractCard.tsx` component
+  - Contract name
+  - Current price (percentage)
   - Volume display
-  - Liquidity display
 
-#### UI Components - Chart
+#### Main Content Component
+
+- [x] Create `MarketDetailContent.tsx` component
+  - Loading skeleton
+  - 404 handling with notFound()
+  - Tab navigation (Overview tab only for now)
+  - Market Summary section with 3 cards
+  - Contracts grid section
+
+#### Future Enhancements (Deferred)
 
 - [ ] Create `PriceChart.tsx` component using Recharts
-  - Responsive chart sizing (full-width on mobile)
-  - Time range selector (24h, 7d, 30d, All)
-  - Touch-friendly chart interactions
-  - Tooltips on hover/touch
-  - Loading skeleton
-- [ ] Implement chart data transformation
-  - Format timestamps for x-axis
-  - Format prices/probabilities for y-axis
-  - Handle empty data states
-
-#### UI Components - Market Info
-
-- [ ] Create `MarketInfo.tsx` component
-  - Market description (expandable on mobile)
-  - Resolution criteria
-  - End date/deadline
-  - Trading volume stats
-  - Platform link (external)
-
-#### Mobile-First Styling
-
-- [ ] Implement swipeable tabs for different sections (optional)
-- [ ] Use collapsible sections to save space on mobile
-- [ ] Ensure chart is scrollable/zoomable on mobile
-- [ ] Optimize chart performance on mobile devices
-
-#### Functionality
-
 - [ ] Implement time range selector for chart
-- [ ] Add refresh button to reload data
-- [ ] Handle 404 for invalid market IDs (use not-found.tsx)
+- [ ] Add Winners & Losers section
+- [ ] Add Largest Holders section
+- [ ] Implement additional tabs (Prices, Positions, Open Interest, Trades)
 
 ### Shared Utilities
 
