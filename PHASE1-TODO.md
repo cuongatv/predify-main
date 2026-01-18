@@ -51,15 +51,15 @@
 
 ### GET /api/markets/:id/contracts - Market Contracts (for expandable row)
 
-- [ ] Add `getContracts(id)` method in `apps/api/src/markets/markets.service.ts`
+- [x] Add `getContracts(id)` method in `apps/api/src/markets/markets.service.ts`
   - Query contracts table filtered by market_id
   - Return contract name, current price, volume, liquidity
   - Include latest price data
-- [ ] Add controller endpoint `@Get(':id/contracts')` in `apps/api/src/markets/markets.controller.ts`
+- [x] Add controller endpoint `@Get(':id/contracts')` in `apps/api/src/markets/markets.controller.ts`
   - Accept market ID parameter
   - Call service method
   - Handle 404 if market not found
-- [ ] Create response DTO for contracts list
+- [x] Create response DTO for contracts list
 
 ### GET /api/markets/:id/history - Historical Data
 
@@ -367,7 +367,7 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
   - Columns: Market, Source, Volume, Open Interest, Ends, Tags, Description
   - Responsive column visibility (Open Interest on xl, Description on 2xl)
   - Sortable columns
-- [ ] Implement expandable row with contract details
+- [x] Implement expandable row with contract details
   - **Figma Design**: <https://www.figma.com/design/OI9tVE899RnmzgbVz2QY3Q/predify?node-id=62-4378&m=dev>
   - Show contracts list when row is expanded
   - Display contract name, current price, volume for each contract
@@ -505,13 +505,14 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 - [x] Push schema to database with `bun drizzle:push`
 - [x] Verify tables created in PostgreSQL
 
-### Seeding
-- [ ] Create seed script in `apps/api/src/seed/` directory
-- [ ] Add sample Polymarket data (5-10 markets)
-- [ ] Add sample Kalshi data (5-10 markets)
-- [ ] Add sample historical price data
-- [ ] Run seed with `bun db:seed`
-- [ ] Verify seeded data in database
+### ~~Seeding~~ (Skipped - using live API data)
+
+- ~~Create seed script in `apps/api/src/seed/` directory~~
+- ~~Add sample Polymarket data (5-10 markets)~~
+- ~~Add sample Kalshi data (5-10 markets)~~
+- ~~Add sample historical price data~~
+- ~~Run seed with `bun db:seed`~~
+- ~~Verify seeded data in database~~
 
 ## Setup & Configuration
 
