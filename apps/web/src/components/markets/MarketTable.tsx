@@ -19,7 +19,7 @@ interface MarketTableProps {
 }
 
 const columns = [
-  { key: 'expand', label: '', sortable: false, width: 'w-7', hidden: '' },
+  { key: 'expand', label: '', sortable: false, width: 'w-10 md:w-8', hidden: '' },
   { key: 'name', label: 'Market', sortable: true, width: 'flex-1 min-w-[180px]', hidden: '' },
   { key: 'platform', label: 'Source', sortable: false, width: 'w-[100px] lg:w-[140px]', hidden: '' },
   { key: 'volume', label: 'Volume', sortable: true, width: 'w-[100px] lg:w-[110px]', hidden: '' },
@@ -147,27 +147,27 @@ export function MarketTable({ markets, isLoading = false }: MarketTableProps) {
 
           return (
             <div key={market.id}>
-              <div className="flex items-center gap-2 lg:gap-4 px-4 py-3 hover:bg-muted/50 transition-colors min-w-fit">
-                {/* Expand button */}
+              <div className="flex items-center gap-2 lg:gap-4 px-3 md:px-4 py-3 md:py-3 hover:bg-muted/50 active:bg-muted/70 transition-colors min-w-fit">
+                {/* Expand button - touch-friendly size (44x44px on mobile) */}
                 <button
                   onClick={(e) => toggleExpand(market.id, e)}
-                  className="w-7 h-7 flex items-center justify-center rounded hover:bg-muted transition-colors"
+                  className="w-10 h-10 md:w-8 md:h-8 flex items-center justify-center rounded hover:bg-muted active:bg-muted/80 transition-colors shrink-0"
                   aria-label={isExpanded ? 'Collapse' : 'Expand'}
                 >
                   <ChevronRight
                     className={cn(
-                      'h-4 w-4 transition-transform duration-200',
+                      'h-5 w-5 md:h-4 md:w-4 transition-transform duration-200',
                       isExpanded && 'rotate-90'
                     )}
                   />
                 </button>
 
-                {/* Market name - clickable link */}
+                {/* Market name - clickable link with touch-friendly padding */}
                 <Link
                   href={`/markets/${market.id}`}
-                  className="flex-1 min-w-[180px]"
+                  className="flex-1 min-w-[180px] py-1"
                 >
-                  <p className="font-medium text-foreground line-clamp-2 text-sm hover:underline">
+                  <p className="font-medium text-foreground line-clamp-2 text-sm md:text-sm hover:underline">
                     {market.name}
                   </p>
                 </Link>

@@ -18,5 +18,36 @@
     "lib": "@/lib",
     "hooks": "@/hooks"
   },
-  "registries": {}
+  "registries": {},
+  "theme": {
+    "extend": {
+      "colors": {
+        "success": "var(--color-success)",
+        "success-light": "var(--color-success-light)",
+        "success-dark": "var(--color-success-dark)",
+        "error": "var(--color-error)",
+        "error-light": "var(--color-error-light)",
+        "error-dark": "var(--color-error-dark)",
+        "warning": "var(--color-warning)",
+        "primary-blue": "var(--color-primary-blue)",
+        "primary-blue-dark": "var(--color-primary-blue-dark)"
+      },
+      "spacing": {
+        "xxs": "var(--spacing-xxs)",
+        "xs": "var(--spacing-xs)",
+        "s": "var(--spacing-s)",
+        "s-plus": "var(--spacing-s-plus)",
+        "m": "var(--spacing-m)"
+      },
+      "fontFamily": {
+        "sans": ["Inter", "system-ui", "sans-serif"]
+      },
+      "borderRadius": {
+        "sm": "4px",
+        "md": "6px",
+        "lg": "8px",
+        "xl": "30px"
+      }
+    }
+  }
 }

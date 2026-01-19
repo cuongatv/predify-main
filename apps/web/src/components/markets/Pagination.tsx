@@ -22,20 +22,24 @@ export function Pagination({
   const pages = generatePageNumbers(currentPage, totalPages);
 
   return (
-    <div className={cn('flex items-center justify-center gap-1', className)}>
+    <div className={cn('flex items-center justify-center gap-1.5 md:gap-1', className)}>
+      {/* Previous button - touch-friendly size on mobile (44x44px min) */}
       <Button
         variant="outline"
         size="icon"
-        className="h-8 w-8"
+        className="h-11 w-11 md:h-9 md:w-9"
         onClick={() => onPageChange(currentPage - 1)}
         disabled={currentPage <= 1}
       >
-        <ChevronLeft className="h-4 w-4" />
+        <ChevronLeft className="h-5 w-5 md:h-4 md:w-4" />
       </Button>
 
       {pages.map((page, i) =>
         page === '...' ? (
-          <span key={`ellipsis-${i}`} className="px-2 text-muted-foreground">
+          <span
+            key={`ellipsis-${i}`}
+            className="px-1.5 md:px-2 text-muted-foreground text-base md:text-sm"
+          >
             ...
           </span>
         ) : (
@@ -43,7 +47,7 @@ export function Pagination({
             key={page}
             variant={currentPage === page ? 'default' : 'outline'}
             size="icon"
-            className="h-8 w-8"
+            className="h-11 w-11 md:h-9 md:w-9 text-base md:text-sm font-medium"
             onClick={() => onPageChange(page as number)}
           >
             {page}
@@ -51,14 +55,15 @@ export function Pagination({
         )
       )}
 
+      {/* Next button - touch-friendly size on mobile */}
       <Button
         variant="outline"
         size="icon"
-        className="h-8 w-8"
+        className="h-11 w-11 md:h-9 md:w-9"
         onClick={() => onPageChange(currentPage + 1)}
         disabled={currentPage >= totalPages}
       >
-        <ChevronRight className="h-4 w-4" />
+        <ChevronRight className="h-5 w-5 md:h-4 md:w-4" />
       </Button>
     </div>
   );
@@ -68,7 +73,8 @@ function generatePageNumbers(
   current: number,
   total: number
 ): (number | '...')[] {
-  if (total <= 7) {
+  // Show fewer pages on mobile to prevent overflow
+  if (total <= 5) {
     return Array.from({ length: total }, (_, i) => i + 1);
   }
 
@@ -119,11 +125,12 @@ export function LoadMore({
 
   return (
     <div className={cn('flex justify-center', className)}>
+      {/* Touch-friendly button with larger tap target on mobile */}
       <Button
         variant="outline"
         onClick={onLoadMore}
         disabled={isLoading}
-        className="w-full max-w-xs"
+        className="w-full max-w-xs h-12 md:h-10 text-base md:text-sm"
       >
         {isLoading ? 'Loading...' : 'Load More'}
       </Button>
