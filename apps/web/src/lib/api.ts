@@ -1,4 +1,6 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3333';
+import { getPublicEnv } from '@/public-env';
+
+const API_BASE_URL = getPublicEnv().API_URL;
 
 export class ApiError extends Error {
   constructor(
