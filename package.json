@@ -7,7 +7,7 @@
     "dev:web": "bun nx dev web",
     "dev:api": "bun nx serve api",
     "build": "bun nx run-many -t build",
-    "build:web": "bun nx build web",
+    "build:web": "bun nx build web --skip-nx-cache",
     "build:api": "bun nx build api",
     "lint": "bun nx run-many -t lint",
     "lint:fix": "bun nx run-many -t lint --fix",

@@ -12,6 +12,9 @@
             "3001:3000"
           ]
         }
+      },
+      "build": {
+        "outputs": ["{projectRoot}/.next/!(cache|standalone)/**"]
       }
     }
   },
