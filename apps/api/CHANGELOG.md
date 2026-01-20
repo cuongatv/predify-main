@@ -1,0 +1,9 @@
+# 2601.20.f4f6e96 (2026-01-20)
+
+### 🚀 Features
+
+- implement data integration with Polymarket and Kalshi APIs ([ea85c83](https://github.com/baohoangstan/predify/commit/ea85c83))
+
+### ❤️ Thank You
+
+- Claude
