@@ -19,7 +19,7 @@
     },
     "release": {
       "docker": {
-        "repositoryName": "predify/web"
+        "repositoryName": "baohoangstan/predify-web"
       }
     }
   },
