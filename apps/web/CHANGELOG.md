@@ -1,3 +1,7 @@
+# 2601.20.c1cfd3e (2026-01-20)
+
+This was a version bump only for web to align it with other projects, there were no code changes.
+
 # 2601.20.d068c44 (2026-01-20)
 
 This was a version bump only for web to align it with other projects, there were no code changes.
