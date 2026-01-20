@@ -16,6 +16,11 @@
       "build": {
         "outputs": ["{projectRoot}/.next/!(cache|standalone)/**"]
       }
+    },
+    "release": {
+      "docker": {
+        "repositoryName": "predify/web"
+      }
     }
   },
   "dependencies": {

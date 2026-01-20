@@ -73,10 +73,18 @@
     "version": {
       "preVersionCommand": "bunx nx run-many -t build"
     },
-    "changelog": {
-      "workspaceChangelog": {
-        "createRelease": "github",
-        "file": false
+    "groups": {
+      "apps": {
+        "projects": ["api", "web"],
+        "projectsRelationship": "independent",
+        "docker": {
+          "skipVersionActions": true,
+          "registryUrl": "ghcr.io",
+          "groupPreVersionCommand": "echo BEFORE VERSIONING"
+        },
+        "changelog": {
+          "projectChangelogs": true
+        }
       }
     }
   }

@@ -84,6 +84,11 @@
           ]
         }
       }
+    },
+    "release": {
+      "docker": {
+        "repositoryName": "predify/api"
+      }
     }
   },
   "dependencies": {
