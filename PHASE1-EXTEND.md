@@ -4,7 +4,7 @@ Additional tasks to extend Phase 1 with improved data model and integrations.
 
 ---
 
-## 1. Redefine Predify Data Model
+## 1. Redefine Predify Data Model ✅
 
 ### Entity Hierarchy
 
@@ -224,36 +224,36 @@ When viewing a MarketGroup:
 
 **Database Schema**:
 
-- [ ] Review current database schema in `drizzle/schema.ts`
-- [ ] Create `series` table (Kalshi-only grouping)
-- [ ] Create `events` table with all fields from spec above
-- [ ] Create `market_groups` table for cross-platform linking
-- [ ] Rename existing `events` → `market_activity_events` (avoid collision)
-- [ ] Modify `markets` table:
+- [x] Review current database schema in `drizzle/schema.ts`
+- [x] Create `series` table (Kalshi-only grouping)
+- [x] Create `events` table with all fields from spec above
+- [x] Create `market_groups` table for cross-platform linking
+- [x] Rename existing `events` → `market_activity_events` (avoid collision)
+- [x] Modify `markets` table:
   - Add `eventId` FK (required)
   - Add Polymarket fields: `conditionId`, `marketSlug`
   - Add Kalshi fields: `ticker`, `marketType`
   - Add `question`, `openTime`, `closeTime`, `expirationTime`, `result`
-- [ ] Modify `contracts` table:
+- [x] Modify `contracts` table:
   - Add `bidPrice`, `askPrice` for Kalshi order book
   - Add `tokenId`, `clobTokenId` for Polymarket
   - Add `isWinner` for resolution
-- [ ] Modify `prices` table:
+- [x] Modify `prices` table:
   - Add `bidPrice`, `askPrice` columns
-- [ ] Add all foreign key relationships and indexes
-- [ ] Push schema changes with `bun drizzle:push`
+- [x] Add all foreign key relationships and indexes
+- [x] Push schema changes with `bun drizzle:push`
 
 **TypeScript Types**:
 
-- [ ] Create `Series` interface in `packages/types/src/lib/market.ts`
-- [ ] Create `Event` interface with platform-specific fields
-- [ ] Create `MarketGroup` interface
-- [ ] Update `Market` interface with new fields
-- [ ] Update `Contract` interface with bid/ask, tokenId fields
-- [ ] Update `Price` interface with bid/ask fields
-- [ ] Export all types from `packages/types/src/index.ts`
+- [x] Create `Series` interface in `packages/types/src/lib/market.ts`
+- [x] Create `Event` interface with platform-specific fields
+- [x] Create `MarketGroup` interface
+- [x] Update `Market` interface with new fields
+- [x] Update `Contract` interface with bid/ask, tokenId fields
+- [x] Update `Price` interface with bid/ask fields
+- [x] Export all types from `packages/types/src/index.ts`
 
-**Data Migration**:
+**Data Migration** (deferred until data exists):
 
 - [ ] Create migration script for existing data
 - [ ] Migrate existing markets → create corresponding events (1:1)
@@ -262,7 +262,7 @@ When viewing a MarketGroup:
 
 ---
 
-## 2. Refactor Polymarket Integration
+## 2. Refactor Polymarket Integration ✅
 
 **API Documentation**:
 
@@ -272,33 +272,33 @@ When viewing a MarketGroup:
 
 **Tasks**:
 
-- [ ] Review `apps/api/src/integrations/polymarket/polymarket.service.ts`
-- [ ] Update API client to use documented endpoints:
+- [x] Review `apps/api/src/integrations/polymarket/polymarket.service.ts`
+- [x] Update API client to use documented endpoints:
   - `GET /events` for event discovery (primary)
   - `GET /events/slug/{slug}` for single event lookup
   - `GET /markets` for market listing
   - `GET /markets/slug/{slug}` for single market lookup
-- [ ] Implement proper pagination using `limit` and `offset`
-- [ ] Add tag-based filtering for category support
-- [ ] Update response type definitions:
+- [x] Implement proper pagination using `limit` and `offset`
+- [ ] Add tag-based filtering for category support (deferred)
+- [x] Update response type definitions:
   - `PolymarketEvent` with `id`, `slug`, `title`, `tags`, `markets[]`
   - `PolymarketMarket` with `condition_id`, `question`, `outcomes`, `outcomePrices`
-- [ ] Update data transformation to new Predify model:
+- [x] Update data transformation to new Predify model:
   - Polymarket Event → Predify `Event` (platform='polymarket')
   - Polymarket Market → Predify `Market` (with `eventId` FK)
   - Polymarket Token/Outcome → Predify `Contract` (one per outcome)
-- [ ] Store all Polymarket identifiers:
+- [x] Store all Polymarket identifiers:
   - `externalId` = Event `id`
   - `slug` = Event `slug`
   - `conditionId` = Market `condition_id`
   - `tokenId` = Token `token_id`
   - `clobTokenId` = Market `clob_token_ids[i]`
-- [ ] Add comprehensive error handling for API responses
-- [ ] Implement rate limiting compliance
+- [x] Add comprehensive error handling for API responses
+- [ ] Implement rate limiting compliance (deferred)
 
 ---
 
-## 3. Refactor Kalshi Integration
+## 3. Refactor Kalshi Integration ✅
 
 **API Documentation**:
 
@@ -310,31 +310,31 @@ When viewing a MarketGroup:
 
 **Tasks**:
 
-- [ ] Review `apps/api/src/integrations/kalshi/kalshi.service.ts`
-- [ ] Update API client to use documented endpoints:
+- [x] Review `apps/api/src/integrations/kalshi/kalshi.service.ts`
+- [x] Update API client to use documented endpoints:
   - `GET /series` for series listing
   - `GET /events` for event listing
   - `GET /markets` for market/ticker listing
   - Historical data endpoint for price history
-- [ ] Implement proper pagination (cursor-based if applicable)
-- [ ] Update response type definitions:
+- [x] Implement proper pagination (cursor-based if applicable)
+- [x] Update response type definitions:
   - `KalshiSeries` with `series_ticker`, `title`, `category`
   - `KalshiEvent` with `event_ticker`, `series_ticker`, `title`, `mutually_exclusive`
   - `KalshiMarket` with `ticker`, `title`, `yes_bid`, `yes_ask`, `no_bid`, `no_ask`
-- [ ] Update data transformation to new Predify model:
+- [x] Update data transformation to new Predify model:
   - Kalshi Series → Predify `Series`
   - Kalshi Event → Predify `Event` (platform='kalshi', with `seriesId` FK)
   - Kalshi Market → Predify `Market` (with `eventId` FK)
   - Create TWO contracts per market:
     - YES contract: `outcome='Yes'`, `bidPrice`=`yes_bid`, `askPrice`=`yes_ask`
     - NO contract: `outcome='No'`, `bidPrice`=`no_bid`, `askPrice`=`no_ask`
-- [ ] Store all Kalshi identifiers:
+- [x] Store all Kalshi identifiers:
   - Series `ticker` = `series_ticker`
   - Event `externalId` = `event_ticker`
   - Event `seriesTicker` = `series_ticker`
   - Market `ticker` = market `ticker`
-- [ ] Add comprehensive error handling for API responses
-- [ ] Implement rate limiting compliance
+- [x] Add comprehensive error handling for API responses
+- [ ] Implement rate limiting compliance (deferred)
 
 ---
 

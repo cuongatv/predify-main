@@ -4,28 +4,49 @@ import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 import { AxiosError } from 'axios';
 import {
+  TransformedSeries,
+  TransformedEvent,
   TransformedMarket,
   TransformedContract,
   TransformedPriceHistory,
 } from '../types';
 
+// ============================================================================
+// Kalshi API Response Interfaces
+// ============================================================================
+
 /**
- * Kalshi API response interfaces
+ * Kalshi Series from API
+ */
+interface KalshiSeries {
+  ticker: string;
+  title: string;
+  category?: string;
+  frequency?: string;
+  tags?: string[];
+}
+
+/**
+ * Kalshi Event from API
  */
 interface KalshiEvent {
   event_ticker: string;
   series_ticker: string;
   title: string;
-  category: string;
   sub_title?: string;
+  category?: string;
   mutually_exclusive?: boolean;
   strike_date?: string;
   markets?: KalshiMarket[];
 }
 
+/**
+ * Kalshi Market from API
+ */
 interface KalshiMarket {
   ticker: string;
   event_ticker: string;
+  series_ticker?: string;
   market_type: string;
   title: string;
   subtitle?: string;
@@ -35,8 +56,8 @@ interface KalshiMarket {
   close_time?: string;
   expected_expiration_time?: string;
   latest_expiration_time?: string;
-  status: string; // 'active', 'closed', 'settled', etc.
-  yes_bid?: number;
+  status: string; // 'active', 'open', 'closed', 'settled', 'finalized'
+  yes_bid?: number; // In cents (0-100)
   yes_ask?: number;
   no_bid?: number;
   no_ask?: number;
@@ -44,28 +65,46 @@ interface KalshiMarket {
   previous_yes_bid?: number;
   previous_yes_ask?: number;
   volume?: number;
+  volume_24h?: number;
   liquidity?: number;
+  open_interest?: number;
   result?: string; // 'yes', 'no', null
   category?: string;
-}
-
-interface KalshiPricePoint {
-  ts: number; // timestamp in seconds
-  yes_price?: number;
-  no_price?: number;
-  volume?: number;
+  risk_limit_cents?: number;
+  strike_type?: string;
+  floor_strike?: number;
+  cap_strike?: number;
 }
 
 /**
+ * Kalshi Price History point
+ */
+interface KalshiPricePoint {
+  ts: number; // timestamp in seconds
+  yes_price?: number; // In cents
+  no_price?: number;
+  yes_bid?: number;
+  yes_ask?: number;
+  no_bid?: number;
+  no_ask?: number;
+  volume?: number;
+}
+
+// ============================================================================
+// Service Implementation
+// ============================================================================
+
+/**
  * Service for integrating with Kalshi API
- * Uses the unauthenticated elections API endpoint for market data
+ * Implements Series → Event → Market → Contract hierarchy
+ *
  * @see https://docs.kalshi.com/getting_started/quick_start_market_data
  */
 @Injectable()
 export class KalshiService {
   private readonly logger = new Logger(KalshiService.name);
   private readonly baseUrl: string;
-  private readonly cacheMap = new Map<string, { data: any; expiry: number }>();
+  private readonly cacheMap = new Map<string, { data: unknown; expiry: number }>();
   private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
   constructor(
@@ -78,22 +117,102 @@ export class KalshiService {
       'https://api.elections.kalshi.com/trade-api/v2';
   }
 
-  /**
-   * Fetch all active markets from Kalshi
-   */
-  async fetchMarkets(limit = 100, cursor?: string): Promise<TransformedMarket[]> {
-    try {
-      this.logger.log(`Fetching markets from Kalshi (limit: ${limit})`);
+  // ==========================================================================
+  // Series Methods
+  // ==========================================================================
 
-      const cacheKey = `markets_${limit}_${cursor || 'start'}`;
-      const cached = this.getFromCache(cacheKey);
+  /**
+   * Fetch all series from Kalshi
+   */
+  async fetchSeries(limit = 100, cursor?: string): Promise<TransformedSeries[]> {
+    try {
+      this.logger.log(`Fetching series from Kalshi (limit: ${limit})`);
+
+      const cacheKey = `series_${limit}_${cursor || 'start'}`;
+      const cached = this.getFromCache<TransformedSeries[]>(cacheKey);
       if (cached) {
-        this.logger.log('Returning cached markets data');
+        this.logger.log('Returning cached series data');
         return cached;
       }
 
-      // Kalshi API endpoint for events (which contain markets)
-      const params: any = {
+      const params: Record<string, unknown> = { limit };
+      if (cursor) params.cursor = cursor;
+
+      const response = await firstValueFrom(
+        this.httpService.get(`${this.baseUrl}/series`, {
+          params,
+          headers: this.getHeaders(),
+          timeout: 10000,
+        })
+      );
+
+      const series = (response.data.series || []) as KalshiSeries[];
+      const transformed = series.map((s) => this.transformSeries(s));
+
+      this.setCache(cacheKey, transformed);
+      this.logger.log(
+        `Successfully fetched ${transformed.length} series from Kalshi`
+      );
+
+      return transformed;
+    } catch (error) {
+      return this.handleError(error, 'fetchSeries', []);
+    }
+  }
+
+  /**
+   * Fetch a specific series by ticker
+   */
+  async fetchSeriesByTicker(ticker: string): Promise<TransformedSeries | null> {
+    try {
+      this.logger.log(`Fetching series ${ticker} from Kalshi`);
+
+      const cacheKey = `series_${ticker}`;
+      const cached = this.getFromCache<TransformedSeries>(cacheKey);
+      if (cached) {
+        this.logger.log('Returning cached series data');
+        return cached;
+      }
+
+      const response = await firstValueFrom(
+        this.httpService.get(`${this.baseUrl}/series/${ticker}`, {
+          headers: this.getHeaders(),
+          timeout: 10000,
+        })
+      );
+
+      const series = response.data.series as KalshiSeries;
+      const transformed = this.transformSeries(series);
+
+      this.setCache(cacheKey, transformed);
+      this.logger.log(`Successfully fetched series ${ticker} from Kalshi`);
+
+      return transformed;
+    } catch (error) {
+      return this.handleError(error, 'fetchSeriesByTicker', null);
+    }
+  }
+
+  // ==========================================================================
+  // Event Methods (Primary Entry Point)
+  // ==========================================================================
+
+  /**
+   * Fetch all active events from Kalshi
+   * This is the primary method for syncing data
+   */
+  async fetchEvents(limit = 100, cursor?: string): Promise<TransformedEvent[]> {
+    try {
+      this.logger.log(`Fetching events from Kalshi (limit: ${limit})`);
+
+      const cacheKey = `events_${limit}_${cursor || 'start'}`;
+      const cached = this.getFromCache<TransformedEvent[]>(cacheKey);
+      if (cached) {
+        this.logger.log('Returning cached events data');
+        return cached;
+      }
+
+      const params: Record<string, unknown> = {
         limit,
         status: 'open',
         with_nested_markets: true,
@@ -104,21 +223,99 @@ export class KalshiService {
         this.httpService.get(`${this.baseUrl}/events`, {
           params,
           headers: this.getHeaders(),
+          timeout: 15000,
+        })
+      );
+
+      const events = (response.data.events || []) as KalshiEvent[];
+      const transformed = events
+        .map((event) => this.transformEvent(event))
+        .filter((event): event is TransformedEvent => event !== null);
+
+      this.setCache(cacheKey, transformed);
+      this.logger.log(
+        `Successfully fetched ${transformed.length} events from Kalshi`
+      );
+
+      return transformed;
+    } catch (error) {
+      return this.handleError(error, 'fetchEvents', []);
+    }
+  }
+
+  /**
+   * Fetch a specific event by ticker
+   */
+  async fetchEventByTicker(eventTicker: string): Promise<TransformedEvent | null> {
+    try {
+      this.logger.log(`Fetching event ${eventTicker} from Kalshi`);
+
+      const cacheKey = `event_${eventTicker}`;
+      const cached = this.getFromCache<TransformedEvent>(cacheKey);
+      if (cached) {
+        this.logger.log('Returning cached event data');
+        return cached;
+      }
+
+      const response = await firstValueFrom(
+        this.httpService.get(`${this.baseUrl}/events/${eventTicker}`, {
+          params: { with_nested_markets: true },
+          headers: this.getHeaders(),
           timeout: 10000,
         })
       );
 
-      const events = response.data.events as KalshiEvent[];
-      const transformed: TransformedMarket[] = [];
+      const event = response.data.event as KalshiEvent;
+      const transformed = this.transformEvent(event);
 
-      // Transform events to markets
-      for (const event of events) {
-        if (event.markets && event.markets.length > 0) {
-          // For events with multiple markets, create a market for the event
-          const market = this.transformEventToMarket(event);
-          transformed.push(market);
-        }
+      if (transformed) {
+        this.setCache(cacheKey, transformed);
       }
+
+      this.logger.log(`Successfully fetched event ${eventTicker} from Kalshi`);
+      return transformed;
+    } catch (error) {
+      return this.handleError(error, 'fetchEventByTicker', null);
+    }
+  }
+
+  // ==========================================================================
+  // Market Methods (Secondary - for specific market lookups)
+  // ==========================================================================
+
+  /**
+   * Fetch markets directly (for backward compatibility)
+   * Note: Prefer fetchEvents() for comprehensive data sync
+   */
+  async fetchMarkets(limit = 100, cursor?: string): Promise<TransformedMarket[]> {
+    try {
+      this.logger.log(`Fetching markets from Kalshi (limit: ${limit})`);
+
+      const cacheKey = `markets_${limit}_${cursor || 'start'}`;
+      const cached = this.getFromCache<TransformedMarket[]>(cacheKey);
+      if (cached) {
+        this.logger.log('Returning cached markets data');
+        return cached;
+      }
+
+      const params: Record<string, unknown> = {
+        limit,
+        status: 'open',
+      };
+      if (cursor) params.cursor = cursor;
+
+      const response = await firstValueFrom(
+        this.httpService.get(`${this.baseUrl}/markets`, {
+          params,
+          headers: this.getHeaders(),
+          timeout: 10000,
+        })
+      );
+
+      const markets = (response.data.markets || []) as KalshiMarket[];
+      const transformed = markets
+        .map((market) => this.transformMarket(market))
+        .filter((market): market is TransformedMarket => market !== null);
 
       this.setCache(cacheKey, transformed);
       this.logger.log(
@@ -132,20 +329,19 @@ export class KalshiService {
   }
 
   /**
-   * Fetch a specific market by ticker from Kalshi
+   * Fetch a specific market by ticker
    */
   async fetchMarketById(ticker: string): Promise<TransformedMarket | null> {
     try {
       this.logger.log(`Fetching market ${ticker} from Kalshi`);
 
       const cacheKey = `market_${ticker}`;
-      const cached = this.getFromCache(cacheKey);
+      const cached = this.getFromCache<TransformedMarket>(cacheKey);
       if (cached) {
         this.logger.log('Returning cached market data');
         return cached;
       }
 
-      // Kalshi API endpoint for a specific market
       const response = await firstValueFrom(
         this.httpService.get(`${this.baseUrl}/markets/${ticker}`, {
           headers: this.getHeaders(),
@@ -154,16 +350,22 @@ export class KalshiService {
       );
 
       const market = response.data.market as KalshiMarket;
-      const transformed = this.transformKalshiMarketToMarket(market);
+      const transformed = this.transformMarket(market);
 
-      this.setCache(cacheKey, transformed);
+      if (transformed) {
+        this.setCache(cacheKey, transformed);
+      }
+
       this.logger.log(`Successfully fetched market ${ticker} from Kalshi`);
-
       return transformed;
     } catch (error) {
       return this.handleError(error, 'fetchMarketById', null);
     }
   }
+
+  // ==========================================================================
+  // Price History Methods
+  // ==========================================================================
 
   /**
    * Fetch price history for a specific market
@@ -174,15 +376,12 @@ export class KalshiService {
     endTime?: Date
   ): Promise<TransformedPriceHistory[]> {
     try {
-      this.logger.log(
-        `Fetching price history for market ${ticker} from Kalshi`
-      );
+      this.logger.log(`Fetching price history for market ${ticker} from Kalshi`);
 
-      const params: any = {};
+      const params: Record<string, number> = {};
       if (startTime) params.start_ts = Math.floor(startTime.getTime() / 1000);
       if (endTime) params.end_ts = Math.floor(endTime.getTime() / 1000);
 
-      // Kalshi API endpoint for market history
       const response = await firstValueFrom(
         this.httpService.get(`${this.baseUrl}/markets/${ticker}/history`, {
           params,
@@ -191,10 +390,8 @@ export class KalshiService {
         })
       );
 
-      const history = response.data.history as KalshiPricePoint[];
-      const transformed = history.map((point) =>
-        this.transformPriceHistory(point)
-      );
+      const history = (response.data.history || []) as KalshiPricePoint[];
+      const transformed = history.map((point) => this.transformPriceHistory(point));
 
       this.logger.log(
         `Successfully fetched ${transformed.length} price points for market ${ticker}`
@@ -206,59 +403,63 @@ export class KalshiService {
     }
   }
 
+  // ==========================================================================
+  // Transformation Methods
+  // ==========================================================================
+
   /**
-   * Transform Kalshi event (with markets) to internal market structure
+   * Transform Kalshi Series to TransformedSeries
    */
-  private transformEventToMarket(event: KalshiEvent): TransformedMarket {
-    const contracts: TransformedContract[] = [];
+  private transformSeries(series: KalshiSeries): TransformedSeries {
+    return {
+      ticker: series.ticker,
+      name: series.title,
+      description: null,
+      category: series.category || null,
+      metadata: {
+        frequency: series.frequency,
+        tags: series.tags || [],
+      },
+    };
+  }
 
-    // Create contracts from markets
-    if (event.markets) {
+  /**
+   * Transform Kalshi Event to TransformedEvent
+   */
+  private transformEvent(event: KalshiEvent): TransformedEvent | null {
+    if (!event.event_ticker) {
+      this.logger.warn(`Skipping event without ticker: ${event.title}`);
+      return null;
+    }
+
+    // Transform markets within this event
+    const markets: TransformedMarket[] = [];
+    if (event.markets && event.markets.length > 0) {
       for (const market of event.markets) {
-        // Calculate current price (midpoint of bid/ask)
-        const yesPrice =
-          market.yes_bid && market.yes_ask
-            ? (market.yes_bid + market.yes_ask) / 2 / 100
-            : (market.last_price || 0) / 100;
-
-        contracts.push({
-          externalId: market.ticker,
-          name: market.title,
-          outcome: 'YES',
-          currentPrice: yesPrice.toString(),
-          volume: market.volume?.toString() || '0',
-          liquidity: market.liquidity?.toString() || '0',
-          metadata: {
-            subtitle: market.subtitle,
-            yes_sub_title: market.yes_sub_title,
-            no_sub_title: market.no_sub_title,
-            status: market.status,
-            result: market.result,
-          },
-        });
+        const transformedMarket = this.transformMarket(market);
+        if (transformedMarket) {
+          markets.push(transformedMarket);
+        }
       }
     }
 
-    // Determine market status based on first market (they should all have similar status)
+    // Determine event status from markets
     let status: 'active' | 'closed' | 'resolved' = 'active';
-    if (event.markets && event.markets.length > 0) {
-      const firstMarket = event.markets[0];
-      if (firstMarket.status === 'settled') {
+    if (markets.length > 0) {
+      const firstMarketStatus = markets[0].status;
+      if (firstMarketStatus === 'resolved') {
         status = 'resolved';
-      } else if (
-        firstMarket.status === 'closed' ||
-        firstMarket.status === 'finalized'
-      ) {
+      } else if (firstMarketStatus === 'closed') {
         status = 'closed';
       }
     }
 
-    // Parse end date from strike date or close time
+    // Parse end date
     let endDate: Date | null = null;
     if (event.strike_date) {
       endDate = new Date(event.strike_date);
-    } else if (event.markets && event.markets[0]?.close_time) {
-      endDate = new Date(event.markets[0].close_time);
+    } else if (markets.length > 0 && markets[0].closeTime) {
+      endDate = markets[0].closeTime;
     }
 
     return {
@@ -268,92 +469,193 @@ export class KalshiService {
       description: event.sub_title || null,
       category: event.category || null,
       status,
+      startDate: null,
       endDate,
-      resolutionSource: null,
-      metadata: {
-        series_ticker: event.series_ticker,
-        mutually_exclusive: event.mutually_exclusive,
-      },
-      contracts,
+      // Polymarket-specific (null for Kalshi)
+      slug: null,
+      // Kalshi-specific
+      eventTicker: event.event_ticker,
+      seriesTicker: event.series_ticker,
+      mutuallyExclusive: event.mutually_exclusive ?? null,
+      metadata: {},
+      markets,
     };
   }
 
   /**
-   * Transform a single Kalshi market to internal market structure
+   * Transform Kalshi Market to TransformedMarket
    */
-  private transformKalshiMarketToMarket(market: KalshiMarket): TransformedMarket {
-    // Calculate current price (midpoint of bid/ask)
-    const yesPrice =
-      market.yes_bid && market.yes_ask
-        ? (market.yes_bid + market.yes_ask) / 2 / 100
-        : (market.last_price || 0) / 100;
+  private transformMarket(market: KalshiMarket): TransformedMarket | null {
+    if (!market.ticker) {
+      this.logger.warn(`Skipping market without ticker: ${market.title}`);
+      return null;
+    }
 
-    const contract: TransformedContract = {
-      externalId: market.ticker,
-      name: market.title,
-      outcome: 'YES',
-      currentPrice: yesPrice.toString(),
-      volume: market.volume?.toString() || '0',
-      liquidity: market.liquidity?.toString() || '0',
-      metadata: {
-        subtitle: market.subtitle,
-        yes_sub_title: market.yes_sub_title,
-        no_sub_title: market.no_sub_title,
-        status: market.status,
-        result: market.result,
-      },
-    };
+    // Create TWO contracts: YES and NO
+    const contracts = this.transformContracts(market);
 
     // Determine market status
     let status: 'active' | 'closed' | 'resolved' = 'active';
     if (market.status === 'settled') {
       status = 'resolved';
-    } else if (market.status === 'closed' || market.status === 'finalized') {
+    } else if (
+      market.status === 'closed' ||
+      market.status === 'finalized'
+    ) {
       status = 'closed';
     }
 
-    // Parse end date
-    let endDate: Date | null = null;
-    if (market.close_time) {
-      endDate = new Date(market.close_time);
-    } else if (market.expected_expiration_time) {
-      endDate = new Date(market.expected_expiration_time);
+    // Parse dates
+    let openTime: Date | null = null;
+    if (market.open_time) {
+      openTime = new Date(market.open_time);
     }
+
+    let closeTime: Date | null = null;
+    if (market.close_time) {
+      closeTime = new Date(market.close_time);
+    }
+
+    let expirationTime: Date | null = null;
+    if (market.expected_expiration_time) {
+      expirationTime = new Date(market.expected_expiration_time);
+    } else if (market.latest_expiration_time) {
+      expirationTime = new Date(market.latest_expiration_time);
+    }
+
+    // Calculate total volume and liquidity
+    const totalVolume = market.volume?.toString() || '0';
+    const totalLiquidity = market.liquidity?.toString() || '0';
 
     return {
       externalId: market.ticker,
       platform: 'kalshi',
       name: market.title,
       description: market.subtitle || null,
-      category: market.category || null,
+      question: market.title,
       status,
-      endDate,
+      openTime,
+      closeTime,
+      expirationTime,
       resolutionSource: null,
+      result: market.result || null,
+      // Polymarket-specific (null for Kalshi)
+      conditionId: null,
+      marketSlug: null,
+      // Kalshi-specific
+      ticker: market.ticker,
+      marketType: market.market_type || null,
+      // Aggregated data
+      totalVolume,
+      totalLiquidity,
+      tags: [],
       metadata: {
-        market_type: market.market_type,
         event_ticker: market.event_ticker,
+        series_ticker: market.series_ticker,
+        yes_sub_title: market.yes_sub_title,
+        no_sub_title: market.no_sub_title,
+        risk_limit_cents: market.risk_limit_cents,
+        strike_type: market.strike_type,
+        floor_strike: market.floor_strike,
+        cap_strike: market.cap_strike,
+        open_interest: market.open_interest,
+        volume_24h: market.volume_24h,
       },
-      contracts: [contract],
+      contracts,
     };
   }
 
   /**
-   * Transform Kalshi price history to internal structure
+   * Transform Kalshi market to TWO contracts (YES and NO)
+   */
+  private transformContracts(market: KalshiMarket): TransformedContract[] {
+    const contracts: TransformedContract[] = [];
+
+    // YES Contract
+    const yesBid = market.yes_bid != null ? market.yes_bid / 100 : null;
+    const yesAsk = market.yes_ask != null ? market.yes_ask / 100 : null;
+    const yesPrice =
+      yesBid != null && yesAsk != null
+        ? (yesBid + yesAsk) / 2
+        : market.last_price != null
+          ? market.last_price / 100
+          : 0;
+
+    contracts.push({
+      externalId: `${market.ticker}_yes`,
+      platform: 'kalshi',
+      name: `${market.title} - Yes`,
+      outcome: 'Yes',
+      currentPrice: yesPrice.toFixed(4),
+      bidPrice: yesBid?.toFixed(4) || null,
+      askPrice: yesAsk?.toFixed(4) || null,
+      volume: market.volume?.toString() || '0',
+      liquidity: market.liquidity?.toString() || '0',
+      // Polymarket-specific (null for Kalshi)
+      tokenId: null,
+      clobTokenId: null,
+      // Resolution
+      isWinner: market.result === 'yes' ? true : market.result === 'no' ? false : null,
+      metadata: {
+        sub_title: market.yes_sub_title,
+      },
+    });
+
+    // NO Contract
+    const noBid = market.no_bid != null ? market.no_bid / 100 : null;
+    const noAsk = market.no_ask != null ? market.no_ask / 100 : null;
+    const noPrice =
+      noBid != null && noAsk != null
+        ? (noBid + noAsk) / 2
+        : yesPrice != null
+          ? 1 - yesPrice
+          : 0;
+
+    contracts.push({
+      externalId: `${market.ticker}_no`,
+      platform: 'kalshi',
+      name: `${market.title} - No`,
+      outcome: 'No',
+      currentPrice: noPrice.toFixed(4),
+      bidPrice: noBid?.toFixed(4) || null,
+      askPrice: noAsk?.toFixed(4) || null,
+      volume: market.volume?.toString() || '0',
+      liquidity: market.liquidity?.toString() || '0',
+      // Polymarket-specific (null for Kalshi)
+      tokenId: null,
+      clobTokenId: null,
+      // Resolution
+      isWinner: market.result === 'no' ? true : market.result === 'yes' ? false : null,
+      metadata: {
+        sub_title: market.no_sub_title,
+      },
+    });
+
+    return contracts;
+  }
+
+  /**
+   * Transform Kalshi price history to TransformedPriceHistory
+   * Returns price history for YES outcome
    */
   private transformPriceHistory(point: KalshiPricePoint): TransformedPriceHistory {
-    // Use yes_price as the primary price, or calculate average if both exist
-    const price = point.yes_price
-      ? point.yes_price / 100
-      : point.no_price
-        ? (100 - point.no_price) / 100
-        : 0;
+    // Use yes_price as the primary price
+    const price = point.yes_price != null ? point.yes_price / 100 : 0;
+    const bidPrice = point.yes_bid != null ? point.yes_bid / 100 : null;
+    const askPrice = point.yes_ask != null ? point.yes_ask / 100 : null;
 
     return {
-      timestamp: new Date(point.ts * 1000), // Convert seconds to milliseconds
-      price: price.toString(),
-      volume: point.volume ? point.volume.toString() : null,
+      timestamp: new Date(point.ts * 1000),
+      price: price.toFixed(4),
+      bidPrice: bidPrice?.toFixed(4) || null,
+      askPrice: askPrice?.toFixed(4) || null,
+      volume: point.volume?.toString() || null,
     };
   }
+
+  // ==========================================================================
+  // Cache Management
+  // ==========================================================================
 
   /**
    * Get HTTP headers for Kalshi API (unauthenticated)
@@ -368,10 +670,10 @@ export class KalshiService {
   /**
    * Get data from cache if not expired
    */
-  private getFromCache(key: string): any | null {
+  private getFromCache<T>(key: string): T | null {
     const cached = this.cacheMap.get(key);
     if (cached && cached.expiry > Date.now()) {
-      return cached.data;
+      return cached.data as T;
     }
     if (cached) {
       this.cacheMap.delete(key);
@@ -382,7 +684,7 @@ export class KalshiService {
   /**
    * Set data in cache with TTL
    */
-  private setCache(key: string, data: any): void {
+  private setCache(key: string, data: unknown): void {
     this.cacheMap.set(key, {
       data,
       expiry: Date.now() + this.CACHE_TTL,
@@ -397,15 +699,19 @@ export class KalshiService {
     this.logger.log('Cache cleared');
   }
 
+  // ==========================================================================
+  // Error Handling
+  // ==========================================================================
+
   /**
    * Handle API errors with proper logging
    */
-  private handleError<T>(error: any, method: string, defaultValue?: T): T {
+  private handleError<T>(error: unknown, method: string, defaultValue: T): T {
     if (error instanceof AxiosError) {
       if (error.response) {
-        // HTTP error response
         const status = error.response.status;
-        const message = error.response.data?.message || error.message;
+        const message =
+          (error.response.data as { message?: string })?.message || error.message;
 
         if (status === 401 || status === 403) {
           this.logger.error(`Authentication error in ${method}: ${message}`);
@@ -423,7 +729,6 @@ export class KalshiService {
           );
         }
       } else if (error.request) {
-        // Network error
         this.logger.error(`Network error in ${method}: ${error.message}`);
       } else {
         this.logger.error(`Error in ${method}: ${error.message}`);
@@ -432,9 +737,6 @@ export class KalshiService {
       this.logger.error(`Unexpected error in ${method}:`, error);
     }
 
-    if (defaultValue !== undefined) {
-      return defaultValue;
-    }
-    throw error;
+    return defaultValue;
   }
 }
