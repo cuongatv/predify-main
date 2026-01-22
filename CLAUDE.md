@@ -121,6 +121,187 @@ bun nx generate             # Run Nx generators
 - **Polymarket API**: https://docs.polymarket.com/quickstart/overview
 - **Kalshi API**: https://docs.kalshi.com/welcome
 
+### Polymarket Data Model
+
+Polymarket organizes data in a three-tier hierarchy:
+
+```
+Event (top-level)
+└── Market (tradable binary outcome)
+    └── Outcomes & Prices (1:1 mapped arrays)
+```
+
+**Event** - Top-level entity representing a question (e.g., "Who will win the 2024 election?")
+
+| Field     | Type     | Description                                      |
+| --------- | -------- | ------------------------------------------------ |
+| `id`      | string   | Unique identifier                                |
+| `slug`    | string   | URL-friendly identifier                          |
+| `title`   | string   | Event question/description                       |
+| `active`  | boolean  | Live status                                      |
+| `closed`  | boolean  | Resolution status                                |
+| `tags`    | array    | Category objects with `id`, `label`, and `slug`  |
+| `markets` | array    | Array of market objects                          |
+
+**Market** - Individual tradable outcome within an event
+
+| Field           | Type   | Description                                    |
+| --------------- | ------ | ---------------------------------------------- |
+| `id`            | string | Unique market identifier                       |
+| `question`      | string | Market description                             |
+| `clobTokenIds`  | array  | Token identifiers for trading                  |
+| `outcomes`      | array  | Outcome labels (e.g., `["Yes", "No"]`)         |
+| `outcomePrices` | array  | Price strings representing probabilities       |
+
+**Key Relationship**: `outcomes` and `outcomePrices` arrays are positionally aligned:
+- Index 0: "Yes" → 0.20 (20% probability)
+- Index 1: "No" → 0.80 (80% probability)
+
+**Discovery**: Query with `active=true&closed=false` for live, tradable events.
+
+### Polymarket API Endpoints
+
+**Base URL**: `https://gamma-api.polymarket.com`
+
+#### List Events
+
+```
+GET /events
+```
+
+| Parameter    | Type    | Description                              |
+| ------------ | ------- | ---------------------------------------- |
+| `order`      | string  | Sort field (e.g., `id`)                  |
+| `ascending`  | boolean | Sort direction (`false` = newest first)  |
+| `closed`     | boolean | Filter active/inactive events            |
+| `limit`      | number  | Results per page (recommended: 50)       |
+| `offset`     | number  | Pagination offset                        |
+| `tag_id`     | string  | Filter by category tag                   |
+
+#### List Markets
+
+```
+GET /markets
+```
+
+| Parameter        | Type    | Description                          |
+| ---------------- | ------- | ------------------------------------ |
+| `tag_id`         | string  | Filter by tag identifier             |
+| `closed`         | boolean | Include/exclude closed markets       |
+| `limit`          | number  | Results per page                     |
+| `offset`         | number  | Pagination offset                    |
+| `related_tags`   | boolean | Include related tag markets          |
+| `exclude_tag_id` | string  | Exclude specific tags                |
+
+#### Single Resource Lookup
+
+```
+GET /events/slug/{slug}    # Event by slug
+GET /markets/slug/{slug}   # Market by slug
+```
+
+#### Pagination
+
+Increment `offset` by `limit` for successive pages:
+
+```
+Page 1: ?limit=50&offset=0
+Page 2: ?limit=50&offset=50
+Page 3: ?limit=50&offset=100
+```
+
+**Tips**:
+
+- Use slug-based retrieval for known individual markets (better performance)
+- Use tag filtering to reduce API calls
+- Events endpoint is most efficient for comprehensive market discovery
+
+**API Documentation**:
+
+- [Get Markets](https://docs.polymarket.com/developers/gamma-markets-api/get-markets)
+- [Get Events](https://docs.polymarket.com/developers/gamma-markets-api/get-events)
+- [Search Markets](https://docs.polymarket.com/developers/gamma-markets-api/get-public-search)
+
+### Kalshi Glossary
+
+Key terms from the Kalshi exchange:
+
+| Term       | Definition                                                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------------------------------- |
+| **Series** | A collection of related events. Events examine similar data across distinct, non-overlapping time periods.       |
+| **Event**  | A collection of markets and the basic unit that members interact with. Primary organizational unit for trading.  |
+| **Market** | A single binary market. Low-level object representing a specific tradable outcome (e.g., Trump wins, Harris wins). |
+| **Ticker** | Unique identifier for markets, events, and series. Found in "Timeline and Payout" dropdown on market pages.      |
+
+**Hierarchy**:
+
+```
+Series (collection of related events)
+└── Event (collection of markets, primary trading unit)
+    └── Market (single binary outcome with unique ticker)
+```
+
+**Key Principles**:
+
+- Events within a series examine similar data across non-overlapping time periods
+- No logical outcome dependencies between events in a series
+- All events in a series share the same ticker prefix
+
+**API Documentation**:
+
+- [OpenAPI Spec](https://docs.kalshi.com/openapi.yaml)
+- [Get Events](https://docs.kalshi.com/api-reference/events/get-events)
+- [Get Series List](https://docs.kalshi.com/api-reference/market/get-series-list)
+- [Get Series](https://docs.kalshi.com/api-reference/market/get-series)
+- [Get Markets](https://docs.kalshi.com/api-reference/market/get-markets)
+
+### Predify Unified Data Model
+
+Predify aggregates data from multiple platforms into a unified hierarchy:
+
+```text
+MarketGroup (cross-platform linking, primary UI display unit)
+     │
+     ├── Event (Polymarket Event / Kalshi Event)
+     │     │
+     │     └── Market (tradeable market)
+     │           │
+     │           └── Contract (individual outcome: Yes, No, Trump, etc.)
+     │                 │
+     │                 └── Price (historical snapshots)
+     │
+     └── Series (Kalshi-only grouping above events)
+```
+
+**Cross-Platform Linking Example**:
+
+```text
+MarketGroup: "2024 US Presidential Election Winner"
+     │
+     ├── Event (platform='polymarket')
+     │     └── Markets → Contracts (Trump, Biden, Harris...)
+     │
+     └── Event (platform='kalshi')
+           └── Markets → Contracts (Yes/No per candidate)
+```
+
+#### UI Display Strategy
+
+**Market Index Page** (`/markets`):
+
+- Each row = one `MarketGroup` (aggregated cross-platform view)
+- Shows combined stats from all linked platforms (total volume, liquidity)
+- Platform badges indicate data sources (e.g., "Polymarket + Kalshi")
+- Expanding row shows breakdown by platform
+- Standalone events (not linked) appear as individual rows
+
+**Market Detail Page** (`/markets/:id`):
+
+- Header with combined title and platform badges
+- Platform comparison section with side-by-side prices
+- Contracts grid grouped by outcome, showing prices from each platform
+- Price chart with overlaid histories from all platforms
+
 ---
 
 ## Project Structure Conventions

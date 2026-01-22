@@ -177,10 +177,7 @@
 
 ### Error Handling & Resilience
 
-- [ ] Implement retry logic with exponential backoff
-- [ ] Add circuit breaker pattern for failing APIs
 - [x] Create fallback mechanisms (use cached data if API is down)
-- [ ] Set up monitoring/alerts for integration failures
 - [x] Handle partial failures (one platform down, other working) - uses `Promise.allSettled`
 
 ## Frontend Pages (Mobile-First)
@@ -192,17 +189,6 @@
 **Note**: The Figma design is built on top of **shadcn/ui** component library. Use shadcn/ui components as the base and customize them with extracted Figma design tokens (colors, typography, spacing).
 
 Use Figma MCP tools to extract design tokens, styles, and component specifications directly from the Figma desktop app.
-
-#### Design Context & Screenshots
-
-- [ ] Use `mcp__figma__get_design_context` to extract UI code and specifications for each page/component
-  - Extract Market Index page design (node-id from Figma URL)
-  - Extract Market Detail page design
-  - Extract shared component designs (cards, buttons, badges)
-- [ ] Use `mcp__figma__get_screenshot` to capture visual references for implementation
-  - Capture mobile layouts (320px-768px)
-  - Capture tablet layouts (768px-1024px)
-  - Capture desktop layouts (1024px+)
 
 #### Design Variables & Tokens
 
@@ -216,32 +202,6 @@ Use Figma MCP tools to extract design tokens, styles, and component specificatio
   - Update `tailwind.config.js` with extracted color palette
   - Add custom spacing values if needed
   - Configure typography scale
-
-#### Component Metadata
-
-- [ ] Use `mcp__figma__get_metadata` to understand component structure
-  - Get layer hierarchy for complex components
-  - Identify component variants and states
-  - Extract position and size information for responsive breakpoints
-
-#### Design System Rules
-
-- [ ] Use `mcp__figma__create_design_system_rules` to generate design system documentation
-  - Document component usage patterns
-  - Define spacing and layout rules
-  - Establish color usage guidelines
-
-#### Implementation Workflow
-
-1. **Before building each component**:
-   - Get design context with `get_design_context` for the specific node
-   - Get screenshot for visual reference
-   - Extract relevant variables with `get_variable_defs`
-2. **During implementation**:
-   - Reference extracted styles for accurate CSS values
-   - Match spacing, colors, and typography exactly
-3. **After implementation**:
-   - Compare with Figma screenshot for pixel-perfect accuracy
 
 ### Project Setup & Dependencies
 
@@ -294,7 +254,6 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
   - `bunx shadcn@latest add select`
   - `bunx shadcn@latest add dropdown-menu`
   - `bunx shadcn@latest add sheet` (for mobile navigation)
-- [ ] Customize shadcn/ui theme in `components.json` to match Figma tokens
 
 #### Custom Layout Components
 
@@ -304,13 +263,6 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
   - Navigation menu (hamburger on mobile)
   - Search functionality (optional Phase 1)
 - [x] Create `Footer.tsx` component
-- [ ] Create `Layout.tsx` wrapper component
-- [ ] Create `apps/web/src/components/ui/ErrorState.tsx`
-  - Display error message with retry button (use shadcn/ui Button)
-  - Mobile-friendly layout
-- [ ] Create `apps/web/src/components/ui/EmptyState.tsx`
-  - Display when no data available
-  - Helpful message and optional action
 
 ### Routing & Navigation
 
@@ -325,8 +277,6 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
 **Figma Design**: <https://www.figma.com/design/OI9tVE899RnmzgbVz2QY3Q/predify?node-id=23-4119&m=dev>
 
 - [x] Create `apps/web/src/app/markets/page.tsx` (placeholder)
-- [ ] Add SEO meta tags using Next.js Metadata API
-  - Title, description, Open Graph tags
 - [x] Implement responsive layout (mobile-first: 320px-768px)
   - Single column on mobile
   - 2 columns on tablet (768px+)
@@ -377,20 +327,11 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
   - Platform breakdown with progress bars
   - Responsive padding and typography
 
-#### Mobile-First Styling
-
-- [ ] Implement touch-friendly tap targets (min 44x44px)
-- [ ] Add proper spacing for mobile readability
-- [ ] Use responsive typography (text-sm on mobile, text-base on desktop)
-- [ ] Optimize for thumb navigation zones
-
 #### Functionality
 
 - [x] Implement infinite scroll or pagination
   - Pagination component with page numbers
   - Results count display
-- [ ] Add pull-to-refresh on mobile (optional)
-- [ ] Add filter chips to show active filters
 - [x] Add loading states with skeletons
 - [x] Add error boundary for failed requests
 - [x] Handle empty state (no markets)
@@ -451,14 +392,6 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
   - Market Summary section with 3 cards
   - Contracts grid section
 
-#### Future Enhancements (Deferred)
-
-- [ ] Create `PriceChart.tsx` component using Recharts
-- [ ] Implement time range selector for chart
-- [ ] Add Winners & Losers section
-- [ ] Add Largest Holders section
-- [ ] Implement additional tabs (Prices, Positions, Open Interest, Trades)
-
 ### Shared Utilities
 
 - [x] Create `apps/web/src/utils/format.ts`
@@ -491,8 +424,6 @@ The Figma design is built on shadcn/ui. Install base components first, then cust
   - Indexes: market_id, type, timestamp
 
 ### Migrations
-- [ ] Generate initial migration with `bun drizzle:generate`
-- [ ] Review generated migration files
 - [x] Push schema to database with `bun drizzle:push`
 - [x] Verify tables created in PostgreSQL
 
