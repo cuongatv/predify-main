@@ -4,6 +4,9 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DatabaseModule } from '../database';
 import { MarketsModule } from '../markets/markets.module';
+import { EventsModule } from '../events/events.module';
+import { MarketGroupsModule } from '../market-groups/market-groups.module';
+import { SeriesModule } from '../series/series.module';
 import { IntegrationsModule } from '../integrations';
 
 @Module({
@@ -14,6 +17,9 @@ import { IntegrationsModule } from '../integrations';
     }),
     DatabaseModule,
     MarketsModule,
+    EventsModule,
+    MarketGroupsModule,
+    SeriesModule,
     IntegrationsModule,
   ],
   controllers: [AppController],

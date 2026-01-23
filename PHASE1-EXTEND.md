@@ -419,46 +419,230 @@ When viewing a MarketGroup:
 
 ---
 
-## 6. Update Market APIs
+## 6. Update Market APIs ✅
 
 **Goal**: Update APIs to return `MarketGroup`-based responses for cross-platform aggregated view.
 
-**Tasks**:
+### 6.1 Fix Broken Markets Service (Critical) ✅
 
-- [ ] Review current endpoints in `apps/api/src/markets/`
-- [ ] Update `GET /api/markets` (Market Index):
-  - Return list of `MarketGroup` + standalone `Event` items
-  - Each item includes:
-    - `id` (MarketGroup ID or Event ID)
-    - `type`: 'group' | 'event'
-    - `name`, `description`, `category`
-    - `platforms[]` - list of platforms with data
-    - `aggregatedVolume`, `aggregatedLiquidity` - combined stats
-    - `events[]` - summary of linked events (for groups)
-  - Support filtering: `platform`, `category`, `status`
-  - Support sorting: `volume`, `endDate`, `createdAt`
+The current `markets.service.ts` references columns that don't exist in the new schema.
+
+- [x] Fix `findAll()` - joins with events table for category, status, endDate
+- [x] Fix `findOne()` - includes event context, series, marketGroup, and all contract fields
+- [x] Fix `getContracts()` - includes `bidPrice`, `askPrice`, `tokenId`, `clobTokenId`, `isWinner`, `outcome`
+- [x] Fix `getHistory()` - includes `bidPrice`, `askPrice`, `outcome`, `contractName` in price data
+- [x] Update sort column mapping for new schema (volume, endDate on events)
+
+### 6.2 Update Existing Market Endpoints ✅
+
+- [x] Update `GET /api/markets`:
+  - Joins with events table for metadata (category, status, endDate)
+  - Includes `event: { id, name, category, status, endDate, slug, eventTicker }`
+  - Filtering uses events table where appropriate
+  - Includes `platform`, `ticker`, `conditionId`, `marketSlug`
+- [x] Update `GET /api/markets/:id`:
+  - Includes parent Event details with `series` and `marketGroup`
+  - Returns all new contract fields
+- [x] Update `GET /api/markets/:id/contracts`:
+  - Includes `bidPrice`, `askPrice` (Kalshi)
+  - Includes `tokenId`, `clobTokenId` (Polymarket)
+  - Includes `isWinner`, `outcome`, `externalId`
+- [x] Update `GET /api/markets/:id/history`:
+  - Includes `bidPrice`, `askPrice` in history points
+  - Includes `contractId`, `contractName`, `outcome` per data point
+
+### 6.3 Create Events Endpoints ✅
+
+- [x] Create `EventsModule` with controller and service
+- [x] `GET /api/events` - List all events:
+  - Includes market count, aggregated volume/liquidity
+  - Supports filtering: `platform`, `category`, `status`, `hasMarketGroup`
+  - Supports sorting: `endDate`, `createdAt`, `name`
   - Pagination with `limit`, `offset`
-- [ ] Update `GET /api/markets/:id` (Market Detail):
-  - Accept MarketGroup ID or Event ID
-  - Return full detail with:
-    - All linked events with their markets and contracts
-    - Platform comparison data (prices side-by-side by outcome)
-    - Aggregated statistics
-- [ ] Update `GET /api/markets/:id/contracts`:
-  - Return contracts grouped by outcome
-  - Each outcome shows prices from each platform
-  - Include `bidPrice`, `askPrice` for Kalshi
-- [ ] Update `GET /api/markets/:id/history`:
-  - Return price history for all linked contracts
-  - Support filtering by `platform`, `outcome`
-  - Format for chart overlay display
-- [ ] Add new endpoints:
-  - `GET /api/market-groups` - list all MarketGroups only
-  - `GET /api/market-groups/:id` - get MarketGroup detail
-  - `GET /api/events` - list all events (lower-level view)
-  - `GET /api/events/:id` - get single event detail
-- [ ] Update DTOs and response schemas for new structure
-- [ ] Update Swagger documentation
+- [x] `GET /api/events/:id` - Get single event:
+  - Returns event with all markets and contracts
+  - Includes MarketGroup info if linked
+  - Includes Series info for Kalshi events
+- [x] `GET /api/events/platform/:platform/external/:externalId` - Get by external ID
+
+### 6.4 Create MarketGroups Endpoints ✅
+
+- [x] Create `MarketGroupsModule` with controller and service
+- [x] `GET /api/market-groups` - List all MarketGroups:
+  - Includes linked events count per platform
+  - Includes aggregated stats across all platforms
+  - Supports filtering: `category`
+  - Pagination with `limit`, `offset`
+- [x] `GET /api/market-groups/:id` - Get MarketGroup detail:
+  - Returns all linked Events with their Markets and Contracts
+  - Platform comparison data (`outcomeComparison` with prices by outcome)
+  - Aggregated statistics
+
+### 6.5 Create Series Endpoints (Kalshi-only) ✅
+
+- [x] Create `SeriesModule` with controller and service
+- [x] `GET /api/series` - List all Kalshi series:
+  - Includes event count per series
+  - Supports filtering: `category`
+- [x] `GET /api/series/:id` - Get series by ID
+- [x] `GET /api/series/ticker/:ticker` - Get series by ticker with all events and contracts
+
+### 6.6 Update DTOs and Documentation
+
+- [x] Swagger documentation auto-generated via decorators
+- [ ] Create formal Zod DTOs (optional - currently using inline types):
+  - `EventResponseDto`, `EventListResponseDto`
+  - `MarketResponseDto`, `ContractResponseDto`
+  - `MarketGroupResponseDto`, `MarketGroupListResponseDto`
+  - `SeriesResponseDto`, `PriceHistoryResponseDto`
+
+**New API Endpoints Summary:**
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/events` | GET | List all events with filters |
+| `/api/events/:id` | GET | Get event with markets/contracts |
+| `/api/events/platform/:platform/external/:externalId` | GET | Get event by platform ID |
+| `/api/market-groups` | GET | List all market groups |
+| `/api/market-groups/:id` | GET | Get market group with cross-platform comparison |
+| `/api/series` | GET | List all Kalshi series |
+| `/api/series/:id` | GET | Get series by ID |
+| `/api/series/ticker/:ticker` | GET | Get series by ticker with events |
+
+---
+
+## 7. Update Web Frontend
+
+**Goal**: Update Next.js frontend to consume new API endpoints and display the unified data model.
+
+### 7.1 Update API Client and Types
+
+- [ ] Update API client in `apps/web/src/lib/api.ts` or create new client
+- [ ] Add new endpoint functions:
+  - `fetchEvents(params)` - list events with filters
+  - `fetchEvent(id)` - get event detail
+  - `fetchMarketGroups(params)` - list market groups
+  - `fetchMarketGroup(id)` - get market group detail
+  - `fetchSeries(params)` - list Kalshi series
+  - `fetchSeriesByTicker(ticker)` - get series detail
+- [ ] Update existing `fetchMarkets()` to handle new response shape (includes `event` object)
+- [ ] Import shared types from `@predify/types` package
+
+### 7.2 Update Market Index Page (`/markets`)
+
+- [ ] Review current implementation in `apps/web/src/app/markets/page.tsx`
+- [ ] Update to display Events as primary items (not markets directly)
+- [ ] Add platform badges showing data sources (Polymarket, Kalshi, or both)
+- [ ] Display aggregated stats: `marketCount`, `totalVolume`, `totalLiquidity`
+- [ ] Add filter controls:
+  - Platform filter (All, Polymarket, Kalshi)
+  - Category filter
+  - Status filter (Active, Closed, Resolved)
+- [ ] Update sorting options: `endDate`, `volume`, `createdAt`
+- [ ] Show `event.endDate` instead of `market.endDate`
+
+### 7.3 Update Market Detail Page (`/markets/[id]`)
+
+- [ ] Review current implementation in `apps/web/src/app/markets/[id]/page.tsx`
+- [ ] Rename/restructure to be Event-focused (or create `/events/[id]` route)
+- [ ] Display Event header with:
+  - Event name and description
+  - Platform badge
+  - Category
+  - End date
+  - Series info (for Kalshi)
+  - MarketGroup link (if linked to cross-platform group)
+- [ ] Display Markets within the Event
+- [ ] Display Contracts with all fields:
+  - `outcome` label
+  - `currentPrice` (probability)
+  - `bidPrice` / `askPrice` (for Kalshi)
+  - `volume`, `liquidity`
+  - `isWinner` badge for resolved contracts
+- [ ] Update price chart to use new history endpoint response
+
+### 7.4 Create MarketGroup Pages (Cross-Platform View)
+
+- [ ] Create `/market-groups` index page:
+  - List all MarketGroups
+  - Show platforms involved (badges)
+  - Show aggregated stats across platforms
+- [ ] Create `/market-groups/[id]` detail page:
+  - Header with group name and platforms
+  - **Platform Comparison Section**:
+    - Side-by-side prices from each platform
+    - Use `outcomeComparison` data from API
+  - **Events Section**:
+    - List all linked events grouped by platform
+    - Show markets and contracts per event
+  - **Price Chart**:
+    - Overlay prices from all platforms
+    - Color-code by platform
+
+### 7.5 Create Series Pages (Kalshi-only)
+
+- [ ] Create `/series` index page:
+  - List all Kalshi series
+  - Show event count per series
+  - Filter by category
+- [ ] Create `/series/[ticker]` detail page:
+  - Series header with name and ticker
+  - List all events in the series
+  - Show markets and contracts
+
+### 7.6 Update Components
+
+- [ ] Create/Update `EventCard` component:
+  - Display event summary
+  - Platform badge
+  - Market count, volume stats
+  - End date
+- [ ] Create/Update `ContractRow` component:
+  - Outcome label
+  - Price display (with bid/ask for Kalshi)
+  - Volume/liquidity
+  - Winner badge
+- [ ] Create `PlatformBadge` component:
+  - Polymarket badge (purple)
+  - Kalshi badge (blue)
+  - Combined badge for MarketGroups
+- [ ] Create `PriceComparison` component:
+  - Side-by-side platform prices
+  - Highlight price differences
+- [ ] Update `PriceChart` component:
+  - Support multiple series (overlay)
+  - Platform color coding
+  - Bid/ask spread display (optional)
+
+### 7.7 Update State Management
+
+- [ ] Update TanStack Query hooks:
+  - `useEvents(params)` - list events
+  - `useEvent(id)` - single event
+  - `useMarketGroups(params)` - list market groups
+  - `useMarketGroup(id)` - single market group
+  - `useSeries(params)` - list series
+  - `useSeriesByTicker(ticker)` - single series
+- [ ] Update existing `useMarkets` and `useMarket` hooks for new response shape
+- [ ] Add proper cache invalidation strategies
+
+### 7.8 Update Navigation
+
+- [ ] Update main navigation to include:
+  - Markets (Events list)
+  - Cross-Platform (MarketGroups)
+  - Kalshi Series (optional)
+- [ ] Add breadcrumb navigation:
+  - MarketGroup → Event → Market
+  - Series → Event → Market
+- [ ] Update mobile navigation
+
+### 7.9 Responsive Design (Mobile-First)
+
+- [ ] Ensure all new pages follow mobile-first approach
+- [ ] Test on 320px-768px viewport
+- [ ] Platform comparison should stack vertically on mobile
+- [ ] Contract list should be touch-friendly
 
 ---
 
@@ -472,12 +656,13 @@ This extension depends on:
 
 ## Implementation Order
 
-1. **Section 1**: Database schema and types (foundation)
-2. **Section 2**: Polymarket integration refactor
-3. **Section 3**: Kalshi integration refactor
-4. **Section 5**: Polling and data aggregation (needs 2 & 3)
+1. **Section 1**: Database schema and types (foundation) ✅
+2. **Section 2**: Polymarket integration refactor ✅
+3. **Section 3**: Kalshi integration refactor ✅
+4. **Section 5**: Polling and data aggregation (needs 2 & 3) ✅
 5. **Section 4**: Cross-platform similarity detection (needs data in DB)
-6. **Section 6**: API updates (needs all above)
+6. **Section 6**: API updates (needs all above) ✅
+7. **Section 7**: Web frontend updates (needs Section 6)
 
 ## Notes
 
@@ -486,3 +671,5 @@ This extension depends on:
 - Consider caching strategies for aggregated MarketGroup data
 - Monitor API rate limits during polling implementation
 - MarketGroup is the primary UI display unit - design APIs accordingly
+- Follow mobile-first development approach for all frontend work
+- Reference Figma design for component styling
