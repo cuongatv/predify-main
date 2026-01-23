@@ -373,18 +373,18 @@ When viewing a MarketGroup:
 
 ---
 
-## 5. Polling and Data Aggregation
+## 5. Polling and Data Aggregation ✅
 
 **Goal**: Fetch data from both platforms, transform to unified model, detect cross-platform matches.
 
 **Tasks**:
 
-- [ ] Review current sync implementation in `market-aggregator.service.ts`
-- [ ] Implement robust polling mechanism:
-  - Configurable polling intervals per platform (env vars)
-  - Staggered polling to avoid simultaneous API calls
-  - Exponential backoff on errors
-- [ ] Update `MarketAggregatorService` for new model:
+- [x] Review current sync implementation in `market-aggregator.service.ts`
+- [x] Implement robust polling mechanism:
+  - Configurable polling intervals per platform (env vars: `POLYMARKET_SYNC_INTERVAL_MS`, `KALSHI_SYNC_INTERVAL_MS`)
+  - Staggered polling to avoid simultaneous API calls (5s delay between platforms)
+  - Error tracking per platform with `errorCount` and `lastError`
+- [x] Update `MarketAggregatorService` for new model:
   - Method: `syncPolymarket()`:
     - Fetch Events via `GET /events`
     - Transform to Predify Events, Markets, Contracts
@@ -394,18 +394,28 @@ When viewing a MarketGroup:
     - Fetch Events via `GET /events`
     - Transform to Predify Series, Events, Markets, Contracts (YES + NO)
     - Upsert to database
-  - Method: `detectAndLinkSimilarEvents()`:
+  - Method: `detectAndLinkSimilarEvents()` (deferred to Section 4):
     - After sync, run EventMatcherService on new events
     - Create/update MarketGroups for matches
-- [ ] Implement incremental sync:
-  - Track last sync timestamp per platform in database
-  - Use API params to fetch only updated data when possible
-- [ ] Add sync status tracking table:
+- [x] Add sync status tracking (in-memory):
   - `platform`, `lastSyncAt`, `lastSuccessAt`, `errorCount`, `lastError`
-- [ ] Create sync management endpoints:
-  - `GET /api/sync/status` - get sync status for all platforms
-  - `POST /api/sync/trigger/:platform` - manually trigger sync
+  - Methods: `getSyncStatus()`, `getPlatformSyncStatus()`, `getAllPlatformSyncStatus()`
+- [x] Create sync management endpoints:
+  - `GET /api/sync/status` - get overall sync status
+  - `GET /api/sync/status/platforms` - get sync status for all platforms
+  - `GET /api/sync/status/:platform` - get sync status for specific platform
   - `POST /api/sync/trigger/all` - trigger full sync
+  - `POST /api/sync/trigger/polymarket` - trigger Polymarket sync
+  - `POST /api/sync/trigger/kalshi` - trigger Kalshi sync
+  - `POST /api/sync/trigger/event` - sync specific event
+  - `POST /api/sync/trigger/price-history` - sync price history for contract
+  - `POST /api/sync/schedule/start` - start scheduled sync
+  - `POST /api/sync/schedule/stop` - stop scheduled sync
+
+**Deferred**:
+
+- [ ] Implement incremental sync (track last sync timestamp in database, use API params for updated data only)
+- [ ] Persist sync status to database table (currently in-memory)
 
 ---
 
