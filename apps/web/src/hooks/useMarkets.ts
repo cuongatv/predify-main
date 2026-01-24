@@ -4,23 +4,40 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useFilterStore } from '@/stores/filter-store';
 
-// Types based on the API response
+// Event context included in market response
+export interface MarketEventContext {
+  id: string;
+  name: string;
+  category: string | null;
+  status: 'active' | 'closed' | 'resolved';
+  endDate: string | null;
+  slug: string | null;
+  eventTicker: string | null;
+}
+
+// Market in list response (updated with event context)
 export interface Market {
   id: string;
   externalId: string;
   platform: 'polymarket' | 'kalshi';
   name: string;
   description: string | null;
-  category: string | null;
+  question: string | null;
   status: 'active' | 'closed' | 'resolved';
-  endDate: string | null;
-  resolutionSource: string | null;
-  metadata: Record<string, unknown> | null;
-  createdAt: string;
-  updatedAt: string;
-  contractCount: number;
+  openTime: string | null;
+  closeTime: string | null;
   totalVolume: string;
   totalLiquidity: string;
+  contractCount: number;
+  createdAt: string;
+  updatedAt: string;
+  // Event context (new)
+  event: MarketEventContext;
+  // Platform-specific identifiers
+  ticker: string | null;
+  marketType: string | null;
+  conditionId: string | null;
+  marketSlug: string | null;
 }
 
 export interface ListMarketsResponse {
@@ -38,12 +55,13 @@ export interface UseMarketsOptions {
   offset?: number;
   search?: string;
   status?: 'active' | 'closed' | 'all';
+  category?: string;
 }
 
 export function useMarkets(options: UseMarketsOptions = {}) {
   const { platform, sortBy, sortOrder } = useFilterStore();
 
-  const { limit = 20, offset = 0, search, status } = options;
+  const { limit = 20, offset = 0, search, status, category } = options;
 
   // Build query params
   const params: Record<string, string> = {
@@ -63,6 +81,10 @@ export function useMarkets(options: UseMarketsOptions = {}) {
 
   if (status && status !== 'all') {
     params.status = status;
+  }
+
+  if (category) {
+    params.category = category;
   }
 
   return useQuery({

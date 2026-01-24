@@ -69,16 +69,16 @@ export function MarketDetailHeader({ market }: Props) {
           <Card className="bg-white/10 backdrop-blur border-white/20 px-4 py-3 text-white">
             <p className="text-xs text-zinc-400">Ends</p>
             <p className="text-xl font-bold">
-              {market.endDate ? formatDate(market.endDate, 'short') : '-'}
+              {market.event?.endDate ? formatDate(market.event.endDate, 'short') : '-'}
             </p>
           </Card>
         </div>
 
         {/* Tags */}
-        {market.category && (
+        {market.event?.category && (
           <div className="flex flex-wrap gap-2 mb-4">
             <Badge variant="outline" className="border-zinc-600 text-zinc-300">
-              {market.category}
+              {market.event.category}
             </Badge>
           </div>
         )}

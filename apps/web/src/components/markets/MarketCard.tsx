@@ -35,22 +35,22 @@ export function MarketCard({ market }: MarketCardProps) {
                   {formatVolume(market.totalVolume)}
                 </span>
               </div>
-              {market.endDate && (
+              {market.event?.endDate && (
                 <div>
                   <span className="text-muted-foreground">Ends: </span>
                   <span className="font-medium text-foreground">
-                    {formatDate(market.endDate, 'short')}
+                    {formatDate(market.event.endDate, 'short')}
                   </span>
                 </div>
               )}
             </div>
 
-            {market.category && (
+            {market.event?.category && (
               <Badge
                 variant="outline"
                 className="text-xs shrink-0 h-6 md:h-5 px-2"
               >
-                {market.category}
+                {market.event.category}
               </Badge>
             )}
           </div>

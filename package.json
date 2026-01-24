@@ -19,6 +19,7 @@
   "private": true,
   "dependencies": {
     "@nestjs/axios": "^4.0.1",
+    "fastest-levenshtein": "^1.0.16",
     "@nestjs/common": "^11.0.0",
     "@nestjs/config": "^4.0.2",
     "@nestjs/core": "^11.0.0",

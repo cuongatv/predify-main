@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Inject } from '@nestjs/common';
 import { eq, and } from 'drizzle-orm';
@@ -6,6 +6,7 @@ import { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import * as schema from '../../database/schema';
 import { PolymarketService } from '../polymarket/polymarket.service';
 import { KalshiService } from '../kalshi/kalshi.service';
+import { EventMatcherService } from '../event-matcher/event-matcher.service';
 import {
   TransformedEvent,
   TransformedMarket,
@@ -64,7 +65,8 @@ export class MarketAggregatorService implements OnModuleInit {
     private readonly db: PostgresJsDatabase<typeof schema>,
     private readonly polymarketService: PolymarketService,
     private readonly kalshiService: KalshiService,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    @Optional() private readonly eventMatcherService?: EventMatcherService
   ) {
     // Load configurable intervals from environment
     this.polymarketIntervalMs =
@@ -212,6 +214,22 @@ export class MarketAggregatorService implements OnModuleInit {
       this.logger.log(
         `Market sync completed in ${duration}ms. Total: ${result.total.events} events, ${result.total.markets} markets, ${result.total.contracts} contracts`
       );
+
+      // Run batch matching if enabled and service is available
+      const enableAutoMatching =
+        this.configService.get<string>('ENABLE_AUTO_MATCHING') !== 'false';
+      if (enableAutoMatching && this.eventMatcherService) {
+        this.logger.log('Running post-sync event matching...');
+        try {
+          const matchResult = await this.eventMatcherService.runBatchMatching();
+          this.logger.log(
+            `Event matching complete: ${matchResult.matched} matched, ${matchResult.groupsCreated} groups created, ${matchResult.eventsLinked} events linked`
+          );
+        } catch (matchError) {
+          this.logger.error('Error during event matching:', matchError);
+          // Don't throw - matching failure shouldn't fail the sync
+        }
+      }
 
       return result;
     } catch (error) {

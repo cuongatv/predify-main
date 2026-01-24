@@ -267,4 +267,78 @@ export class MarketGroupsService {
 
     return sortMap[sort] || schema.marketGroups.createdAt;
   }
+
+  /**
+   * Create a new market group
+   */
+  async create(data: {
+    name: string;
+    description?: string;
+    category?: string;
+    matchConfidence?: number;
+    isManualMatch?: boolean;
+  }): Promise<string> {
+    const [group] = await this.db
+      .insert(schema.marketGroups)
+      .values({
+        name: data.name,
+        description: data.description,
+        category: data.category,
+        matchConfidence: data.matchConfidence?.toFixed(4),
+        isManualMatch: data.isManualMatch ?? false,
+      })
+      .returning({ id: schema.marketGroups.id });
+
+    return group.id;
+  }
+
+  /**
+   * Link an event to a market group
+   */
+  async linkEvent(groupId: string, eventId: string): Promise<void> {
+    // Verify group exists
+    const group = await this.db.query.marketGroups.findFirst({
+      where: eq(schema.marketGroups.id, groupId),
+    });
+
+    if (!group) {
+      throw new NotFoundException(`MarketGroup with ID "${groupId}" not found`);
+    }
+
+    // Update event's marketGroupId
+    await this.db
+      .update(schema.events)
+      .set({
+        marketGroupId: groupId,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.events.id, eventId));
+  }
+
+  /**
+   * Unlink an event from its market group
+   */
+  async unlinkEvent(eventId: string): Promise<void> {
+    await this.db
+      .update(schema.events)
+      .set({
+        marketGroupId: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.events.id, eventId));
+  }
+
+  /**
+   * Delete a market group (events become unlinked due to SET NULL)
+   */
+  async delete(groupId: string): Promise<void> {
+    const result = await this.db
+      .delete(schema.marketGroups)
+      .where(eq(schema.marketGroups.id, groupId))
+      .returning({ id: schema.marketGroups.id });
+
+    if (result.length === 0) {
+      throw new NotFoundException(`MarketGroup with ID "${groupId}" not found`);
+    }
+  }
 }

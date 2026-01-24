@@ -338,38 +338,54 @@ When viewing a MarketGroup:
 
 ---
 
-## 4. Cross-Platform Event Similarity Detection
+## 4. Cross-Platform Event Similarity Detection ✅
 
 **Goal**: Automatically detect similar events across Polymarket and Kalshi, link them via `MarketGroup`.
 
 **Tasks**:
 
-- [ ] Define similarity criteria for Events:
+- [x] Define similarity criteria for Events:
   - Event name/title text similarity (fuzzy matching)
   - Category matching
   - End date proximity (within X days)
   - Outcome structure similarity (same candidates/options)
-- [ ] Research and select text similarity algorithm:
-  - Levenshtein distance
-  - Jaccard similarity
-  - TF-IDF with cosine similarity
-  - Or use existing library (e.g., `string-similarity`)
-- [ ] Create `EventMatcherService` in `apps/api/src/integrations/`
-  - Method: `findSimilarEvents(event)` - find potential matches on other platforms
+- [x] Research and select text similarity algorithm:
+  - Levenshtein distance (via `fastest-levenshtein` library)
+  - Jaccard similarity (custom implementation)
+  - Combined weighted approach: 60% Levenshtein + 40% Jaccard
+- [x] Create `EventMatcherService` in `apps/api/src/integrations/event-matcher/`
+  - Method: `findSimilarEvents(eventId)` - find potential matches on other platforms
   - Method: `calculateSimilarity(eventA, eventB)` - compute similarity score (0-1)
-  - Method: `createMarketGroup(events[])` - create MarketGroup and link events
+  - Method: `createMarketGroup(eventIds[], confidence)` - create MarketGroup and link events
   - Method: `addEventToGroup(eventId, groupId)` - add event to existing group
-- [ ] Implement matching workflow:
-  - On new event sync, search for similar events on other platforms
+  - Method: `removeEventFromGroup(eventId)` - unlink event from group
+  - Method: `processNewEvent(eventId)` - auto-match single event
+  - Method: `runBatchMatching()` - match all unlinked events
+- [x] Implement matching workflow:
+  - On sync completion, run batch matching on all unlinked events
   - If match found with confidence > threshold:
     - If matching event has MarketGroup → add to existing group
     - Else → create new MarketGroup for both events
   - Store `matchConfidence` in MarketGroup
-- [ ] Create admin endpoints for manual linking:
+- [x] Create admin endpoints for manual linking:
   - `POST /api/admin/market-groups` - create MarketGroup manually
   - `POST /api/admin/market-groups/:id/events` - add event to group
   - `DELETE /api/admin/market-groups/:id/events/:eventId` - remove event from group
-- [ ] Add similarity threshold configuration (default: 0.85)
+  - `DELETE /api/admin/market-groups/:id` - delete MarketGroup
+  - `POST /api/admin/market-groups/match/batch` - trigger batch matching
+  - `GET /api/admin/market-groups/match/candidates/:eventId` - find match candidates
+- [x] Add similarity threshold configuration:
+  - `SIMILARITY_THRESHOLD` env var (default: 0.85)
+  - `ENABLE_AUTO_MATCHING` env var (default: true)
+
+**Similarity Scoring Algorithm**:
+
+| Factor | Weight | Calculation |
+|--------|--------|-------------|
+| Name | 45% | Combined Levenshtein + Jaccard on event names |
+| Category | 15% | Exact match = 1.0 with alias mapping |
+| Date Proximity | 20% | 0 days = 1.0, 1-3 = 0.9, 4-7 = 0.7, 8-30 = 0.5, 31+ = 0.2 |
+| Outcomes | 20% | Jaccard similarity on normalized contract outcomes |
 
 ---
 
@@ -513,71 +529,68 @@ The current `markets.service.ts` references columns that don't exist in the new 
 
 ## 7. Update Web Frontend
 
-**Goal**: Update Next.js frontend to consume new API endpoints and display the unified data model.
+**Goal**: Update Next.js frontend to consume new API endpoints and display the unified data model with MarketGroups as the primary display entity.
 
-### 7.1 Update API Client and Types
+### 7.1 Update API Client and Types ✅
 
-- [ ] Update API client in `apps/web/src/lib/api.ts` or create new client
-- [ ] Add new endpoint functions:
+- [x] Update API client in `apps/web/src/lib/api.ts` or create new client
+- [x] Add new endpoint functions:
   - `fetchEvents(params)` - list events with filters
   - `fetchEvent(id)` - get event detail
   - `fetchMarketGroups(params)` - list market groups
   - `fetchMarketGroup(id)` - get market group detail
   - `fetchSeries(params)` - list Kalshi series
   - `fetchSeriesByTicker(ticker)` - get series detail
-- [ ] Update existing `fetchMarkets()` to handle new response shape (includes `event` object)
-- [ ] Import shared types from `@predify/types` package
+- [x] Update existing `fetchMarkets()` to handle new response shape (includes `event` object)
+- [x] Import shared types from `@predify/types` package
 
-### 7.2 Update Market Index Page (`/markets`)
+### 7.2 Update Market Index Page (`/markets`) - Unified View ✅
 
-- [ ] Review current implementation in `apps/web/src/app/markets/page.tsx`
-- [ ] Update to display Events as primary items (not markets directly)
-- [ ] Add platform badges showing data sources (Polymarket, Kalshi, or both)
-- [ ] Display aggregated stats: `marketCount`, `totalVolume`, `totalLiquidity`
-- [ ] Add filter controls:
+**Primary Display**: MarketGroups as the unified cross-platform view.
+
+- [x] Update to fetch MarketGroups from `/api/market-groups` endpoint
+- [x] Each row = one MarketGroup (aggregated cross-platform view)
+- [x] Display aggregated stats across all linked platforms:
+  - `eventCount`, `marketCount`, `totalVolume`, `totalLiquidity`
+- [x] Show platform badges indicating data sources (Polymarket, Kalshi, or both)
+- [x] Standalone events (not linked to any MarketGroup) appear as individual rows
+- [x] Add filter controls:
   - Platform filter (All, Polymarket, Kalshi)
   - Category filter
   - Status filter (Active, Closed, Resolved)
-- [ ] Update sorting options: `endDate`, `volume`, `createdAt`
-- [ ] Show `event.endDate` instead of `market.endDate`
+- [x] Update sorting options: `endDate`, `volume`, `createdAt`
+- [x] Expandable row shows platform breakdown with price comparison
 
-### 7.3 Update Market Detail Page (`/markets/[id]`)
+### 7.3 Update Market Detail Page (`/markets/[id]`) - MarketGroup Detail ✅
 
-- [ ] Review current implementation in `apps/web/src/app/markets/[id]/page.tsx`
-- [ ] Rename/restructure to be Event-focused (or create `/events/[id]` route)
-- [ ] Display Event header with:
-  - Event name and description
-  - Platform badge
+**Primary Display**: MarketGroup detail with cross-platform comparison.
+
+- [x] Update to fetch MarketGroup detail from `/api/market-groups/:id`
+- [x] Display MarketGroup header with:
+  - Group name and description
+  - Platform badges (all platforms involved)
+  - Aggregated stats across platforms
   - Category
-  - End date
-  - Series info (for Kalshi)
-  - MarketGroup link (if linked to cross-platform group)
-- [ ] Display Markets within the Event
-- [ ] Display Contracts with all fields:
-  - `outcome` label
-  - `currentPrice` (probability)
-  - `bidPrice` / `askPrice` (for Kalshi)
-  - `volume`, `liquidity`
+- [x] **Platform Comparison Section**:
+  - Side-by-side prices from each platform
+  - Use `outcomeComparison` data from API
+  - Highlight price differences/arbitrage opportunities
+- [x] **Events Section**:
+  - List all linked events grouped by platform
+  - Show markets and contracts per event
+  - Display Kalshi bid/ask prices, Polymarket prices
   - `isWinner` badge for resolved contracts
-- [ ] Update price chart to use new history endpoint response
+- [ ] **Price Chart**:
+  - Overlay price histories from all platforms
+  - Color-code by platform
 
-### 7.4 Create MarketGroup Pages (Cross-Platform View)
+### 7.4 Fallback for Standalone Events
 
-- [ ] Create `/market-groups` index page:
-  - List all MarketGroups
-  - Show platforms involved (badges)
-  - Show aggregated stats across platforms
-- [ ] Create `/market-groups/[id]` detail page:
-  - Header with group name and platforms
-  - **Platform Comparison Section**:
-    - Side-by-side prices from each platform
-    - Use `outcomeComparison` data from API
-  - **Events Section**:
-    - List all linked events grouped by platform
-    - Show markets and contracts per event
-  - **Price Chart**:
-    - Overlay prices from all platforms
-    - Color-code by platform
+For events not linked to any MarketGroup:
+
+- [ ] Display as individual rows in `/markets` list
+- [ ] Detail page shows single-platform event view
+- [ ] Link to create MarketGroup (future: admin feature)
 
 ### 7.5 Create Series Pages (Kalshi-only)
 
@@ -590,19 +603,19 @@ The current `markets.service.ts` references columns that don't exist in the new 
   - List all events in the series
   - Show markets and contracts
 
-### 7.6 Update Components
+### 7.6 Update Components ✅
 
-- [ ] Create/Update `EventCard` component:
+- [x] Create/Update `EventCard` component:
   - Display event summary
   - Platform badge
   - Market count, volume stats
   - End date
-- [ ] Create/Update `ContractRow` component:
+- [x] Create/Update `ContractRow` component:
   - Outcome label
   - Price display (with bid/ask for Kalshi)
   - Volume/liquidity
   - Winner badge
-- [ ] Create `PlatformBadge` component:
+- [x] Create `PlatformBadge` component:
   - Polymarket badge (purple)
   - Kalshi badge (blue)
   - Combined badge for MarketGroups
@@ -614,26 +627,25 @@ The current `markets.service.ts` references columns that don't exist in the new 
   - Platform color coding
   - Bid/ask spread display (optional)
 
-### 7.7 Update State Management
+### 7.7 Update State Management ✅
 
-- [ ] Update TanStack Query hooks:
+- [x] Update TanStack Query hooks:
   - `useEvents(params)` - list events
   - `useEvent(id)` - single event
   - `useMarketGroups(params)` - list market groups
   - `useMarketGroup(id)` - single market group
   - `useSeries(params)` - list series
   - `useSeriesByTicker(ticker)` - single series
-- [ ] Update existing `useMarkets` and `useMarket` hooks for new response shape
-- [ ] Add proper cache invalidation strategies
+- [x] Update existing `useMarkets` and `useMarket` hooks for new response shape
+- [x] Add proper cache invalidation strategies
 
 ### 7.8 Update Navigation
 
-- [ ] Update main navigation to include:
-  - Markets (Events list)
-  - Cross-Platform (MarketGroups)
-  - Kalshi Series (optional)
+- [ ] Update main navigation:
+  - Markets → Unified MarketGroups view (primary)
+  - Series → Kalshi Series browser (optional)
 - [ ] Add breadcrumb navigation:
-  - MarketGroup → Event → Market
+  - Markets → MarketGroup Detail → Event → Market
   - Series → Event → Market
 - [ ] Update mobile navigation
 
@@ -662,7 +674,7 @@ This extension depends on:
 4. **Section 5**: Polling and data aggregation (needs 2 & 3) ✅
 5. **Section 4**: Cross-platform similarity detection (needs data in DB)
 6. **Section 6**: API updates (needs all above) ✅
-7. **Section 7**: Web frontend updates (needs Section 6)
+7. **Section 7**: Web frontend updates (needs Section 6) ✅ (core complete, price chart pending)
 
 ## Notes
 

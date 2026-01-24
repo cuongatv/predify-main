@@ -29,10 +29,12 @@ export function ContractsList({ marketId }: ContractsListProps) {
     return null;
   }
 
+  const showBidAsk = data.platform === 'kalshi';
+
   return (
     <div className="border-t border-border bg-muted/20">
       {data.contracts.map((contract) => (
-        <ContractRow key={contract.id} contract={contract} />
+        <ContractRow key={contract.id} contract={contract} showBidAsk={showBidAsk} />
       ))}
     </div>
   );

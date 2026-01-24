@@ -1,18 +1,21 @@
 'use client';
 
-import { useMarketDetail } from '@/hooks/useMarketDetail';
-import { MarketDetailHeader } from '@/components/markets/MarketDetailHeader';
-import { MarketSummaryCard } from '@/components/markets/MarketSummaryCard';
-import { ContractCard } from '@/components/markets/ContractCard';
+import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
+import { useMarketGroup } from '@/hooks/useMarketGroups';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { formatVolume, formatDate } from '@/utils/format';
 import { notFound } from 'next/navigation';
+import type { OutcomeComparison, MarketGroupEvent } from '@/hooks/useMarketGroups';
 
 interface Props {
   marketId: string;
 }
 
 export function MarketDetailContent({ marketId }: Props) {
-  const { data: market, isLoading, error } = useMarketDetail(marketId);
+  const { data: marketGroup, isLoading, error } = useMarketGroup(marketId);
 
   if (error?.statusCode === 404) {
     notFound();
@@ -22,55 +25,274 @@ export function MarketDetailContent({ marketId }: Props) {
     return <MarketDetailSkeleton />;
   }
 
-  if (!market) {
+  if (!marketGroup) {
     return null;
   }
 
+  const hasBothPlatforms =
+    marketGroup.platforms.some((p) => p.platform === 'polymarket') &&
+    marketGroup.platforms.some((p) => p.platform === 'kalshi');
+
   return (
     <div>
-      <MarketDetailHeader market={market} />
+      {/* Header */}
+      <div className="bg-zinc-900 text-white">
+        <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-8">
+          {/* Back button */}
+          <Link
+            href="/markets"
+            className="inline-flex items-center gap-2 text-zinc-400 hover:text-white mb-4"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back to Markets</span>
+          </Link>
 
-      <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-6">
-        {/* Tab Navigation (simplified - Overview only for now) */}
-        <div className="border-b border-border mb-6">
-          <button className="px-6 py-3 text-sm font-medium border-b-2 border-primary -mb-px">
-            Overview
-          </button>
-        </div>
+          {/* Title row */}
+          <div className="flex items-start gap-4 mb-4">
+            <div className="flex-1">
+              <div className="flex items-center gap-3 mb-2 flex-wrap">
+                <h1 className="text-2xl md:text-3xl font-bold">
+                  {marketGroup.name}
+                </h1>
+                {hasBothPlatforms ? (
+                  <Badge className="bg-gradient-to-r from-violet-500/20 to-blue-500/20 text-violet-300 border-violet-500/30">
+                    Cross-Platform
+                  </Badge>
+                ) : (
+                  marketGroup.platforms.map((p) => (
+                    <Badge
+                      key={p.platform}
+                      className={
+                        p.platform === 'polymarket'
+                          ? 'bg-violet-500/20 text-violet-300 border-violet-500/30'
+                          : 'bg-blue-500/20 text-blue-300 border-blue-500/30'
+                      }
+                    >
+                      {p.platform === 'polymarket' ? 'Polymarket' : 'Kalshi'}
+                    </Badge>
+                  ))
+                )}
+              </div>
+              {marketGroup.category && (
+                <Badge
+                  variant="outline"
+                  className="border-zinc-600 text-zinc-300"
+                >
+                  {marketGroup.category}
+                </Badge>
+              )}
+            </div>
+          </div>
 
-        {/* Market Summary */}
-        <h2 className="text-2xl font-semibold mb-4">Market Summary</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-          <MarketSummaryCard
-            title="Current Prices"
-            description="Price per share for each outcome"
-            contracts={market.contracts}
-            dataKey="currentPrice"
-            formatAsPercent
-          />
-          <MarketSummaryCard
-            title="Volume"
-            description="Total volume traded for each outcome"
-            contracts={market.contracts}
-            dataKey="volume"
-          />
-          <MarketSummaryCard
-            title="Open Interest"
-            description="Total open interest for each outcome"
-            contracts={market.contracts}
-            dataKey="liquidity"
-          />
-        </div>
+          {/* Stats cards */}
+          <div className="flex flex-wrap gap-4 mb-6">
+            <Card className="bg-white/10 backdrop-blur border-white/20 px-4 py-3 text-white">
+              <p className="text-xs text-zinc-400">Total Volume</p>
+              <p className="text-xl font-bold">
+                {formatVolume(marketGroup.totalVolume)}
+              </p>
+            </Card>
+            <Card className="bg-white/10 backdrop-blur border-white/20 px-4 py-3 text-white">
+              <p className="text-xs text-zinc-400">Open Interest</p>
+              <p className="text-xl font-bold">
+                {formatVolume(marketGroup.totalLiquidity)}
+              </p>
+            </Card>
+            <Card className="bg-white/10 backdrop-blur border-white/20 px-4 py-3 text-white">
+              <p className="text-xs text-zinc-400">Markets</p>
+              <p className="text-xl font-bold">{marketGroup.marketCount}</p>
+            </Card>
+            <Card className="bg-white/10 backdrop-blur border-white/20 px-4 py-3 text-white">
+              <p className="text-xs text-zinc-400">Platforms</p>
+              <p className="text-xl font-bold">
+                {marketGroup.platforms.length}
+              </p>
+            </Card>
+          </div>
 
-        {/* Contracts Grid */}
-        <h2 className="text-2xl font-semibold mb-4">Contracts</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {market.contracts.map((contract) => (
-            <ContractCard key={contract.id} contract={contract} />
-          ))}
+          {/* Description */}
+          {marketGroup.description && (
+            <p className="text-zinc-300 line-clamp-3">
+              {marketGroup.description}
+            </p>
+          )}
         </div>
       </div>
+
+      {/* Content */}
+      <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-6">
+        {/* Platform Comparison Section */}
+        {marketGroup.outcomeComparison &&
+          marketGroup.outcomeComparison.length > 0 && (
+            <section className="mb-8">
+              <h2 className="text-2xl font-semibold mb-4">
+                Price Comparison
+              </h2>
+              <p className="text-muted-foreground mb-4">
+                Compare prices across platforms for potential arbitrage
+                opportunities
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {marketGroup.outcomeComparison.map((comparison) => (
+                  <OutcomeComparisonCard
+                    key={comparison.outcome}
+                    comparison={comparison}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+
+        {/* Events by Platform */}
+        <section>
+          <h2 className="text-2xl font-semibold mb-4">Events by Platform</h2>
+          <div className="space-y-6">
+            {marketGroup.events.map((event) => (
+              <EventCard key={event.id} event={event} />
+            ))}
+          </div>
+        </section>
+      </div>
     </div>
+  );
+}
+
+function OutcomeComparisonCard({
+  comparison,
+}: {
+  comparison: OutcomeComparison;
+}) {
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-lg">{comparison.outcome}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-2">
+          {comparison.contracts.map((contract) => {
+            const price = contract.currentPrice
+              ? (parseFloat(contract.currentPrice) * 100).toFixed(0)
+              : '-';
+            const bid = contract.bidPrice
+              ? (parseFloat(contract.bidPrice) * 100).toFixed(0)
+              : null;
+            const ask = contract.askPrice
+              ? (parseFloat(contract.askPrice) * 100).toFixed(0)
+              : null;
+
+            return (
+              <div
+                key={contract.contractId}
+                className="flex items-center justify-between"
+              >
+                <Badge
+                  variant="secondary"
+                  className={
+                    contract.platform === 'polymarket'
+                      ? 'bg-violet-500/10 text-violet-600 dark:text-violet-400 border-0'
+                      : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-0'
+                  }
+                >
+                  {contract.platform === 'polymarket' ? 'Polymarket' : 'Kalshi'}
+                </Badge>
+                <div className="text-right">
+                  <span className="text-lg font-bold">{price}%</span>
+                  {bid && ask && (
+                    <span className="text-xs text-muted-foreground ml-2">
+                      ({bid}¢/{ask}¢)
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function EventCard({ event }: { event: MarketGroupEvent }) {
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <CardTitle className="text-lg">{event.name}</CardTitle>
+            {event.description && (
+              <p className="text-sm text-muted-foreground mt-1">
+                {event.description}
+              </p>
+            )}
+          </div>
+          <Badge
+            variant="secondary"
+            className={
+              event.platform === 'polymarket'
+                ? 'bg-violet-500/10 text-violet-600 dark:text-violet-400 border-0'
+                : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-0'
+            }
+          >
+            {event.platform === 'polymarket' ? 'Polymarket' : 'Kalshi'}
+          </Badge>
+        </div>
+        <div className="flex items-center gap-4 text-sm text-muted-foreground mt-2">
+          <span>Status: {event.status}</span>
+          {event.endDate && (
+            <span>Ends: {formatDate(event.endDate, 'short')}</span>
+          )}
+          {event.series && <span>Series: {event.series.name}</span>}
+        </div>
+      </CardHeader>
+      <CardContent>
+        {event.markets.map((market) => (
+          <div key={market.id} className="mb-4 last:mb-0">
+            <h4 className="font-medium mb-2">{market.name}</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {market.contracts.map((contract) => {
+                const price = contract.currentPrice
+                  ? (parseFloat(contract.currentPrice) * 100).toFixed(0)
+                  : '-';
+                const bid = contract.bidPrice
+                  ? (parseFloat(contract.bidPrice) * 100).toFixed(0)
+                  : null;
+                const ask = contract.askPrice
+                  ? (parseFloat(contract.askPrice) * 100).toFixed(0)
+                  : null;
+
+                return (
+                  <div
+                    key={contract.id}
+                    className={`flex items-center justify-between p-2 rounded-md border ${
+                      contract.isWinner === true
+                        ? 'border-green-500/30 bg-green-500/5'
+                        : 'border-border'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm">{contract.name}</span>
+                      {contract.isWinner === true && (
+                        <Badge className="bg-green-500/10 text-green-600 dark:text-green-400 border-0 text-xs">
+                          Winner
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <span className="font-bold">{price}%</span>
+                      {bid && ask && (
+                        <div className="text-xs text-muted-foreground">
+                          {bid}¢/{ask}¢
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -86,16 +308,22 @@ function MarketDetailSkeleton() {
             <Skeleton className="h-20 w-36 bg-zinc-700" />
             <Skeleton className="h-20 w-36 bg-zinc-700" />
             <Skeleton className="h-20 w-36 bg-zinc-700" />
+            <Skeleton className="h-20 w-36 bg-zinc-700" />
           </div>
         </div>
       </div>
       {/* Content skeleton */}
       <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-6">
         <Skeleton className="h-8 w-48 mb-4" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Skeleton className="h-64" />
-          <Skeleton className="h-64" />
-          <Skeleton className="h-64" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+          <Skeleton className="h-32" />
+          <Skeleton className="h-32" />
+          <Skeleton className="h-32" />
+        </div>
+        <Skeleton className="h-8 w-48 mb-4" />
+        <div className="space-y-4">
+          <Skeleton className="h-48" />
+          <Skeleton className="h-48" />
         </div>
       </div>
     </div>

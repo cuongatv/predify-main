@@ -194,15 +194,15 @@ export function MarketTable({ markets, isLoading = false }: MarketTableProps) {
                 {/* End date */}
                 <div className="w-[90px] lg:w-[100px]">
                   <span className="text-sm text-muted-foreground">
-                    {market.endDate ? formatDate(market.endDate, 'short') : '-'}
+                    {market.event?.endDate ? formatDate(market.event.endDate, 'short') : '-'}
                   </span>
                 </div>
 
                 {/* Category/Tags */}
                 <div className="w-[100px] lg:w-[120px]">
-                  {market.category && (
+                  {market.event?.category && (
                     <Badge variant="outline" className="text-xs">
-                      {market.category}
+                      {market.event.category}
                     </Badge>
                   )}
                 </div>
