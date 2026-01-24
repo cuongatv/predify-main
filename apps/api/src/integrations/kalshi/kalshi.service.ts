@@ -3,77 +3,13 @@ import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 import { AxiosError } from 'axios';
+import { Kalshi } from '@predify/types';
 import {
   TransformedSeries,
   TransformedEvent,
   TransformedMarket,
   TransformedContract,
 } from '../types';
-
-// ============================================================================
-// Kalshi API Response Interfaces
-// ============================================================================
-
-/**
- * Kalshi Series from API
- */
-interface KalshiSeries {
-  ticker: string;
-  title: string;
-  category?: string;
-  frequency?: string;
-  tags?: string[];
-}
-
-/**
- * Kalshi Event from API
- */
-interface KalshiEvent {
-  event_ticker: string;
-  series_ticker: string;
-  title: string;
-  sub_title?: string;
-  category?: string;
-  mutually_exclusive?: boolean;
-  strike_date?: string;
-  markets?: KalshiMarket[];
-}
-
-/**
- * Kalshi Market from API
- */
-interface KalshiMarket {
-  ticker: string;
-  event_ticker: string;
-  series_ticker?: string;
-  market_type: string;
-  title: string;
-  subtitle?: string;
-  yes_sub_title?: string;
-  no_sub_title?: string;
-  open_time?: string;
-  close_time?: string;
-  expected_expiration_time?: string;
-  latest_expiration_time?: string;
-  status: string; // 'active', 'open', 'closed', 'settled', 'finalized'
-  yes_bid?: number; // In cents (0-100)
-  yes_ask?: number;
-  no_bid?: number;
-  no_ask?: number;
-  last_price?: number;
-  previous_yes_bid?: number;
-  previous_yes_ask?: number;
-  volume?: number;
-  volume_24h?: number;
-  liquidity?: number;
-  open_interest?: number;
-  result?: string; // 'yes', 'no', null
-  category?: string;
-  risk_limit_cents?: number;
-  strike_type?: string;
-  floor_strike?: number;
-  cap_strike?: number;
-}
 
 // ============================================================================
 // Service Implementation
@@ -131,7 +67,7 @@ export class KalshiService {
         })
       );
 
-      const series = (response.data.series || []) as KalshiSeries[];
+      const series = (response.data.series || []) as Kalshi.Serie[];
       const transformed = series.map((s) => this.transformSeries(s));
 
       this.setCache(cacheKey, transformed);
@@ -166,7 +102,7 @@ export class KalshiService {
         })
       );
 
-      const series = response.data.series as KalshiSeries;
+      const series = response.data.series as Kalshi.Serie;
       const transformed = this.transformSeries(series);
 
       this.setCache(cacheKey, transformed);
@@ -212,7 +148,7 @@ export class KalshiService {
         })
       );
 
-      const events = (response.data.events || []) as KalshiEvent[];
+      const events = (response.data.events || []) as Kalshi.Event[];
       const transformed = events
         .map((event) => this.transformEvent(event))
         .filter((event): event is TransformedEvent => event !== null);
@@ -250,7 +186,7 @@ export class KalshiService {
         })
       );
 
-      const event = response.data.event as KalshiEvent;
+      const event = response.data.event as Kalshi.Event;
       const transformed = this.transformEvent(event);
 
       if (transformed) {
@@ -297,7 +233,7 @@ export class KalshiService {
         })
       );
 
-      const markets = (response.data.markets || []) as KalshiMarket[];
+      const markets = (response.data.markets || []) as Kalshi.Market[];
       const transformed = markets
         .map((market) => this.transformMarket(market))
         .filter((market): market is TransformedMarket => market !== null);
@@ -334,7 +270,7 @@ export class KalshiService {
         })
       );
 
-      const market = response.data.market as KalshiMarket;
+      const market = response.data.market as Kalshi.Market;
       const transformed = this.transformMarket(market);
 
       if (transformed) {
@@ -355,7 +291,7 @@ export class KalshiService {
   /**
    * Transform Kalshi Series to TransformedSeries
    */
-  private transformSeries(series: KalshiSeries): TransformedSeries {
+  private transformSeries(series: Kalshi.Serie): TransformedSeries {
     return {
       ticker: series.ticker,
       name: series.title,
@@ -371,7 +307,7 @@ export class KalshiService {
   /**
    * Transform Kalshi Event to TransformedEvent
    */
-  private transformEvent(event: KalshiEvent): TransformedEvent | null {
+  private transformEvent(event: Kalshi.Event): TransformedEvent | null {
     if (!event.event_ticker) {
       this.logger.warn(`Skipping event without ticker: ${event.title}`);
       return null;
@@ -430,7 +366,7 @@ export class KalshiService {
   /**
    * Transform Kalshi Market to TransformedMarket
    */
-  private transformMarket(market: KalshiMarket): TransformedMarket | null {
+  private transformMarket(market: Kalshi.Market): TransformedMarket | null {
     if (!market.ticker) {
       this.logger.warn(`Skipping market without ticker: ${market.title}`);
       return null;
@@ -496,10 +432,8 @@ export class KalshiService {
       tags: [],
       metadata: {
         event_ticker: market.event_ticker,
-        series_ticker: market.series_ticker,
         yes_sub_title: market.yes_sub_title,
         no_sub_title: market.no_sub_title,
-        risk_limit_cents: market.risk_limit_cents,
         strike_type: market.strike_type,
         floor_strike: market.floor_strike,
         cap_strike: market.cap_strike,
@@ -513,7 +447,7 @@ export class KalshiService {
   /**
    * Transform Kalshi market to TWO contracts (YES and NO)
    */
-  private transformContracts(market: KalshiMarket): TransformedContract[] {
+  private transformContracts(market: Kalshi.Market): TransformedContract[] {
     const contracts: TransformedContract[] = [];
 
     // YES Contract

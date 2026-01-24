@@ -3,98 +3,12 @@ import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 import { AxiosError } from 'axios';
+import { Polymarket } from '@predify/types';
 import {
   TransformedEvent,
   TransformedMarket,
   TransformedContract,
 } from '../types';
-
-// ============================================================================
-// Polymarket API Response Interfaces
-// ============================================================================
-
-/**
- * Polymarket Event from /events endpoint
- */
-interface PolymarketEvent {
-  id: string;
-  slug: string;
-  title: string;
-  description?: string;
-  active?: boolean;
-  closed?: boolean;
-  archived?: boolean;
-  new?: boolean;
-  featured?: boolean;
-  restricted?: boolean;
-  end_date_iso?: string;
-  tags?: PolymarketTag[];
-  markets?: PolymarketMarket[];
-  // Additional fields
-  category?: string;
-  start_date_iso?: string;
-  creation_date?: string;
-}
-
-/**
- * Polymarket Tag
- */
-interface PolymarketTag {
-  id?: string;
-  label?: string;
-  slug?: string;
-}
-
-/**
- * Polymarket Market within an Event
- */
-interface PolymarketMarket {
-  condition_id?: string;
-  id?: string;
-  question: string;
-  description?: string;
-  end_date_iso?: string;
-  game_start_time?: string;
-  market_slug?: string;
-  slug?: string;
-  outcomes?: string[];
-  outcome_prices?: string[];
-  volume?: string;
-  liquidity?: string;
-  active?: boolean;
-  closed?: boolean;
-  archived?: boolean;
-  accepting_orders?: boolean;
-  accepting_order_timestamp?: string;
-  minimum_order_size?: string;
-  minimum_tick_size?: string;
-  category?: string;
-  tags?: string[];
-  tokens?: PolymarketToken[];
-  clob_token_ids?: string[];
-  resolution_source?: string;
-  enable_order_book?: boolean;
-  rewards?: PolymarketRewards;
-}
-
-/**
- * Polymarket Token (outcome contract)
- */
-interface PolymarketToken {
-  token_id: string;
-  outcome: string;
-  price?: string;
-  winner?: boolean;
-}
-
-/**
- * Polymarket Rewards
- */
-interface PolymarketRewards {
-  rates?: { asset_address?: string; rewards_daily_rate?: number }[];
-  min_size?: string;
-  max_spread?: string;
-}
 
 // ============================================================================
 // Service Implementation
@@ -154,7 +68,7 @@ export class PolymarketService {
         })
       );
 
-      const events = response.data as PolymarketEvent[];
+      const events = response.data as Polymarket.Event[];
       const transformed = events
         .map((event) => this.transformEvent(event))
         .filter((event): event is TransformedEvent => event !== null);
@@ -190,7 +104,7 @@ export class PolymarketService {
         })
       );
 
-      const event = response.data as PolymarketEvent;
+      const event = response.data as Polymarket.Event;
       const transformed = this.transformEvent(event);
 
       if (transformed) {
@@ -224,7 +138,7 @@ export class PolymarketService {
         })
       );
 
-      const event = response.data as PolymarketEvent;
+      const event = response.data as Polymarket.Event;
       const transformed = this.transformEvent(event);
 
       if (transformed) {
@@ -270,7 +184,7 @@ export class PolymarketService {
         })
       );
 
-      const markets = response.data as PolymarketMarket[];
+      const markets = response.data as Polymarket.Market[];
       const transformed = markets
         .map((market) => this.transformMarket(market))
         .filter((market): market is TransformedMarket => market !== null);
@@ -306,7 +220,7 @@ export class PolymarketService {
         })
       );
 
-      const market = response.data as PolymarketMarket;
+      const market = response.data as Polymarket.Market;
       const transformed = this.transformMarket(market);
 
       if (transformed) {
@@ -340,7 +254,7 @@ export class PolymarketService {
         })
       );
 
-      const market = response.data as PolymarketMarket;
+      const market = response.data as Polymarket.Market;
       const transformed = this.transformMarket(market);
 
       if (transformed) {
@@ -361,7 +275,7 @@ export class PolymarketService {
   /**
    * Transform Polymarket Event to TransformedEvent
    */
-  private transformEvent(event: PolymarketEvent): TransformedEvent | null {
+  private transformEvent(event: Polymarket.Event): TransformedEvent | null {
     if (!event.id) {
       this.logger.warn(`Skipping event without ID: ${event.title}`);
       return null;
@@ -377,18 +291,13 @@ export class PolymarketService {
       status = 'closed';
     }
 
-    // Parse dates
-    let endDate: Date | null = null;
-    if (event.end_date_iso) {
-      endDate = new Date(event.end_date_iso);
-    }
-
-    let startDate: Date | null = null;
-    if (event.start_date_iso) {
-      startDate = new Date(event.start_date_iso);
-    } else if (event.creation_date) {
-      startDate = new Date(event.creation_date);
-    }
+    // Parse dates (new types use Date objects directly)
+    const endDate: Date | null = event.endDate ? new Date(event.endDate) : null;
+    const startDate: Date | null = event.startDate
+      ? new Date(event.startDate)
+      : event.creationDate
+        ? new Date(event.creationDate)
+        : null;
 
     // Get category from tags
     const category = event.tags?.[0]?.label || event.category || null;
@@ -431,10 +340,9 @@ export class PolymarketService {
   /**
    * Transform Polymarket Market to TransformedMarket
    */
-  private transformMarket(market: PolymarketMarket): TransformedMarket | null {
-    // Get external ID - prefer condition_id for markets
-    const externalId =
-      market.condition_id || market.id || market.market_slug || market.slug;
+  private transformMarket(market: Polymarket.Market): TransformedMarket | null {
+    // Get external ID - prefer conditionId for markets
+    const externalId = market.conditionId || market.id || market.slug;
 
     if (!externalId) {
       this.logger.warn(`Skipping market without external ID: ${market.question}`);
@@ -454,18 +362,12 @@ export class PolymarketService {
       status = 'closed';
     }
 
-    // Parse dates
-    let closeTime: Date | null = null;
-    if (market.end_date_iso) {
-      closeTime = new Date(market.end_date_iso);
-    } else if (market.game_start_time) {
-      closeTime = new Date(market.game_start_time);
-    }
+    // Parse dates (new types use Date objects)
+    const closeTime: Date | null = market.endDate ? new Date(market.endDate) : null;
+    const openTime: Date | null = market.startDate ? new Date(market.startDate) : null;
 
-    let openTime: Date | null = null;
-    if (market.accepting_order_timestamp) {
-      openTime = new Date(market.accepting_order_timestamp);
-    }
+    // Parse JSON string fields
+    const outcomes = this.parseJsonArray<string>(market.outcomes);
 
     return {
       externalId,
@@ -477,78 +379,69 @@ export class PolymarketService {
       openTime,
       closeTime,
       expirationTime: closeTime, // Polymarket uses same as closeTime
-      resolutionSource: market.resolution_source || null,
+      resolutionSource: market.resolutionSource || null,
       result: null, // Set during resolution
       // Polymarket-specific
-      conditionId: market.condition_id || null,
-      marketSlug: market.market_slug || market.slug || null,
+      conditionId: market.conditionId || null,
+      marketSlug: market.slug || null,
       // Kalshi-specific (null for Polymarket)
       ticker: null,
-      marketType: null,
+      marketType: market.marketType || null,
       // Aggregated data
       totalVolume: market.volume || '0',
       totalLiquidity: market.liquidity || '0',
-      tags: market.tags || [],
+      tags: [],
       metadata: {
-        outcomes: market.outcomes || [],
-        accepting_orders: market.accepting_orders,
-        enable_order_book: market.enable_order_book,
-        minimum_order_size: market.minimum_order_size,
-        minimum_tick_size: market.minimum_tick_size,
-        rewards: market.rewards,
+        outcomes,
+        category: market.category,
       },
       contracts,
     };
   }
 
   /**
-   * Transform Polymarket tokens/outcomes to contracts
+   * Parse JSON string to array (handles Polymarket's JSON-encoded arrays)
+   */
+  private parseJsonArray<T>(jsonString: string | undefined | null): T[] {
+    if (!jsonString) return [];
+    try {
+      const parsed = JSON.parse(jsonString);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Transform Polymarket outcomes to contracts
    */
   private transformContracts(
-    market: PolymarketMarket,
+    market: Polymarket.Market,
     marketExternalId: string
   ): TransformedContract[] {
     const contracts: TransformedContract[] = [];
 
-    // Method 1: Use tokens array (preferred - has full token details)
-    if (market.tokens && market.tokens.length > 0) {
-      for (let i = 0; i < market.tokens.length; i++) {
-        const token = market.tokens[i];
-        if (!token.token_id) continue;
+    // Parse JSON string fields
+    const outcomes = this.parseJsonArray<string>(market.outcomes);
+    const outcomePrices = this.parseJsonArray<string>(market.outcomePrices);
+    const clobTokenIds = this.parseJsonArray<string>(market.clobTokenIds);
 
+    // Create contracts from outcomes and prices
+    if (outcomes.length > 0) {
+      for (let i = 0; i < outcomes.length; i++) {
+        const tokenId = clobTokenIds[i] || `${marketExternalId}_${i}`;
         contracts.push({
-          externalId: token.token_id,
+          externalId: tokenId,
           platform: 'polymarket',
-          name: `${market.question} - ${token.outcome}`,
-          outcome: token.outcome,
-          currentPrice: token.price || '0',
+          name: `${market.question} - ${outcomes[i]}`,
+          outcome: outcomes[i],
+          currentPrice: outcomePrices[i] || '0',
           bidPrice: null, // Polymarket doesn't have order book bid/ask
           askPrice: null,
           volume: market.volume || '0',
           liquidity: market.liquidity || '0',
-          tokenId: token.token_id,
-          clobTokenId: market.clob_token_ids?.[i] || null,
-          isWinner: token.winner ?? null,
-          metadata: {},
-        });
-      }
-    }
-    // Method 2: Use outcomes and outcome_prices arrays (fallback)
-    else if (market.outcomes && market.outcome_prices) {
-      for (let i = 0; i < market.outcomes.length; i++) {
-        const tokenId = market.clob_token_ids?.[i] || `${marketExternalId}_${i}`;
-        contracts.push({
-          externalId: tokenId,
-          platform: 'polymarket',
-          name: `${market.question} - ${market.outcomes[i]}`,
-          outcome: market.outcomes[i],
-          currentPrice: market.outcome_prices[i] || '0',
-          bidPrice: null,
-          askPrice: null,
-          volume: market.volume || '0',
-          liquidity: market.liquidity || '0',
-          tokenId: null, // Not available in this format
-          clobTokenId: market.clob_token_ids?.[i] || null,
+          tokenId: null,
+          clobTokenId: clobTokenIds[i] || null,
           isWinner: null,
           metadata: {},
         });
