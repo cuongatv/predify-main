@@ -12,7 +12,6 @@ import {
   TransformedMarket,
   TransformedContract,
   TransformedSeries,
-  TransformedPriceHistory,
   SyncResult,
   SyncStatus,
   PlatformSyncStatus,
@@ -716,102 +715,6 @@ export class MarketAggregatorService implements OnModuleInit {
         `Error in storeContract for ${contract.externalId}:`,
         error
       );
-      throw error;
-    }
-  }
-
-  // ==========================================================================
-  // Price History Methods
-  // ==========================================================================
-
-  /**
-   * Sync price history for a specific contract
-   */
-  async syncPriceHistory(
-    platform: 'polymarket' | 'kalshi',
-    contractExternalId: string,
-    startDate?: Date,
-    endDate?: Date
-  ): Promise<number> {
-    this.logger.log(
-      `Syncing price history for contract ${contractExternalId} from ${platform}`
-    );
-
-    try {
-      let priceHistory: TransformedPriceHistory[];
-
-      if (platform === 'polymarket') {
-        priceHistory = await this.polymarketService.fetchPriceHistory(
-          contractExternalId,
-          startDate,
-          endDate
-        );
-      } else if (platform === 'kalshi') {
-        priceHistory = await this.kalshiService.fetchPriceHistory(
-          contractExternalId,
-          startDate,
-          endDate
-        );
-      } else {
-        throw new Error(`Unknown platform: ${platform}`);
-      }
-
-      // Find the contract in database
-      const [contract] = await this.db
-        .select()
-        .from(schema.contracts)
-        .where(eq(schema.contracts.externalId, contractExternalId))
-        .limit(1);
-
-      if (!contract) {
-        this.logger.warn(
-          `Contract ${contractExternalId} not found in database`
-        );
-        return 0;
-      }
-
-      // Insert price history
-      const count = await this.storePriceHistory(contract.id, priceHistory);
-      this.logger.log(
-        `Synced ${count} price points for contract ${contractExternalId}`
-      );
-      return count;
-    } catch (error) {
-      this.logger.error(
-        `Error syncing price history for ${contractExternalId}:`,
-        error
-      );
-      throw error;
-    }
-  }
-
-  /**
-   * Store price history for a contract
-   */
-  private async storePriceHistory(
-    contractId: string,
-    priceHistory: TransformedPriceHistory[]
-  ): Promise<number> {
-    if (priceHistory.length === 0) {
-      return 0;
-    }
-
-    try {
-      // Insert price history records
-      const values = priceHistory.map((point) => ({
-        contractId,
-        price: point.price,
-        bidPrice: point.bidPrice,
-        askPrice: point.askPrice,
-        volume: point.volume,
-        timestamp: point.timestamp,
-      }));
-
-      await this.db.insert(schema.prices).values(values).onConflictDoNothing();
-
-      return values.length;
-    } catch (error) {
-      this.logger.error(`Error in storePriceHistory:`, error);
       throw error;
     }
   }

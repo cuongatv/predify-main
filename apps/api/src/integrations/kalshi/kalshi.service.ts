@@ -8,7 +8,6 @@ import {
   TransformedEvent,
   TransformedMarket,
   TransformedContract,
-  TransformedPriceHistory,
 } from '../types';
 
 // ============================================================================
@@ -74,20 +73,6 @@ interface KalshiMarket {
   strike_type?: string;
   floor_strike?: number;
   cap_strike?: number;
-}
-
-/**
- * Kalshi Price History point
- */
-interface KalshiPricePoint {
-  ts: number; // timestamp in seconds
-  yes_price?: number; // In cents
-  no_price?: number;
-  yes_bid?: number;
-  yes_ask?: number;
-  no_bid?: number;
-  no_ask?: number;
-  volume?: number;
 }
 
 // ============================================================================
@@ -364,46 +349,6 @@ export class KalshiService {
   }
 
   // ==========================================================================
-  // Price History Methods
-  // ==========================================================================
-
-  /**
-   * Fetch price history for a specific market
-   */
-  async fetchPriceHistory(
-    ticker: string,
-    startTime?: Date,
-    endTime?: Date
-  ): Promise<TransformedPriceHistory[]> {
-    try {
-      this.logger.log(`Fetching price history for market ${ticker} from Kalshi`);
-
-      const params: Record<string, number> = {};
-      if (startTime) params.start_ts = Math.floor(startTime.getTime() / 1000);
-      if (endTime) params.end_ts = Math.floor(endTime.getTime() / 1000);
-
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.baseUrl}/markets/${ticker}/history`, {
-          params,
-          headers: this.getHeaders(),
-          timeout: 10000,
-        })
-      );
-
-      const history = (response.data.history || []) as KalshiPricePoint[];
-      const transformed = history.map((point) => this.transformPriceHistory(point));
-
-      this.logger.log(
-        `Successfully fetched ${transformed.length} price points for market ${ticker}`
-      );
-
-      return transformed;
-    } catch (error) {
-      return this.handleError(error, 'fetchPriceHistory', []);
-    }
-  }
-
-  // ==========================================================================
   // Transformation Methods
   // ==========================================================================
 
@@ -632,25 +577,6 @@ export class KalshiService {
     });
 
     return contracts;
-  }
-
-  /**
-   * Transform Kalshi price history to TransformedPriceHistory
-   * Returns price history for YES outcome
-   */
-  private transformPriceHistory(point: KalshiPricePoint): TransformedPriceHistory {
-    // Use yes_price as the primary price
-    const price = point.yes_price != null ? point.yes_price / 100 : 0;
-    const bidPrice = point.yes_bid != null ? point.yes_bid / 100 : null;
-    const askPrice = point.yes_ask != null ? point.yes_ask / 100 : null;
-
-    return {
-      timestamp: new Date(point.ts * 1000),
-      price: price.toFixed(4),
-      bidPrice: bidPrice?.toFixed(4) || null,
-      askPrice: askPrice?.toFixed(4) || null,
-      volume: point.volume?.toString() || null,
-    };
   }
 
   // ==========================================================================

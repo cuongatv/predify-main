@@ -188,62 +188,6 @@ export class SyncController {
     }
   }
 
-  /**
-   * Sync price history for a specific contract
-   */
-  @Post('trigger/price-history')
-  @ApiOperation({ summary: 'Sync price history for a specific contract' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: ['platform', 'contractExternalId'],
-      properties: {
-        platform: { type: 'string', enum: ['polymarket', 'kalshi'] },
-        contractExternalId: { type: 'string', description: 'Contract external ID' },
-        startDate: { type: 'string', format: 'date-time', description: 'Start date for history' },
-        endDate: { type: 'string', format: 'date-time', description: 'End date for history' },
-      },
-    },
-  })
-  @ApiResponse({ status: 200, description: 'Price history synced successfully' })
-  async syncPriceHistory(
-    @Body()
-    body: {
-      platform: 'polymarket' | 'kalshi';
-      contractExternalId: string;
-      startDate?: string;
-      endDate?: string;
-    }
-  ) {
-    this.logger.log(
-      `Manual sync triggered for price history: ${body.contractExternalId}`
-    );
-    try {
-      const startDate = body.startDate ? new Date(body.startDate) : undefined;
-      const endDate = body.endDate ? new Date(body.endDate) : undefined;
-
-      const count = await this.aggregatorService.syncPriceHistory(
-        body.platform,
-        body.contractExternalId,
-        startDate,
-        endDate
-      );
-
-      return {
-        success: true,
-        message: `Synced ${count} price points`,
-        data: { count },
-      };
-    } catch (error) {
-      this.logger.error('Error syncing price history:', error);
-      const message = error instanceof Error ? error.message : String(error);
-      return {
-        success: false,
-        message,
-      };
-    }
-  }
-
   // ==========================================================================
   // Schedule Management Endpoints
   // ==========================================================================

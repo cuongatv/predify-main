@@ -7,7 +7,6 @@ import {
   TransformedEvent,
   TransformedMarket,
   TransformedContract,
-  TransformedPriceHistory,
 } from '../types';
 
 // ============================================================================
@@ -95,15 +94,6 @@ interface PolymarketRewards {
   rates?: { asset_address?: string; rewards_daily_rate?: number }[];
   min_size?: string;
   max_spread?: string;
-}
-
-/**
- * Polymarket Price History point
- */
-interface PolymarketPriceHistory {
-  t: number; // timestamp in seconds
-  p: number; // price
-  v?: number; // volume
 }
 
 // ============================================================================
@@ -365,49 +355,6 @@ export class PolymarketService {
   }
 
   // ==========================================================================
-  // Price History Methods
-  // ==========================================================================
-
-  /**
-   * Fetch price history for a specific token/contract
-   */
-  async fetchPriceHistory(
-    tokenId: string,
-    startTime?: Date,
-    endTime?: Date
-  ): Promise<TransformedPriceHistory[]> {
-    try {
-      this.logger.log(
-        `Fetching price history for token ${tokenId} from Polymarket`
-      );
-
-      const params: Record<string, number> = {};
-      if (startTime) params.startTs = Math.floor(startTime.getTime() / 1000);
-      if (endTime) params.endTs = Math.floor(endTime.getTime() / 1000);
-
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.baseUrl}/prices/${tokenId}`, {
-          params,
-          timeout: 10000,
-        })
-      );
-
-      const priceHistory = response.data as PolymarketPriceHistory[];
-      const transformed = priceHistory.map((price) =>
-        this.transformPriceHistory(price)
-      );
-
-      this.logger.log(
-        `Successfully fetched ${transformed.length} price points for token ${tokenId}`
-      );
-
-      return transformed;
-    } catch (error) {
-      return this.handleError(error, 'fetchPriceHistory', []);
-    }
-  }
-
-  // ==========================================================================
   // Transformation Methods
   // ==========================================================================
 
@@ -609,21 +556,6 @@ export class PolymarketService {
     }
 
     return contracts;
-  }
-
-  /**
-   * Transform Polymarket price history to TransformedPriceHistory
-   */
-  private transformPriceHistory(
-    price: PolymarketPriceHistory
-  ): TransformedPriceHistory {
-    return {
-      timestamp: new Date(price.t * 1000), // Convert seconds to milliseconds
-      price: price.p.toString(),
-      bidPrice: null, // Polymarket doesn't have bid/ask
-      askPrice: null,
-      volume: price.v ? price.v.toString() : null,
-    };
   }
 
   // ==========================================================================
