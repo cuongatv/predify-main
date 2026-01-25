@@ -33,7 +33,7 @@ export interface Event {
     liquidityClob:       number;
     commentCount:        number;
     markets:             Market[];
-    series:              Series[];
+    series:              Serie[];
     tags:                Tag[];
     cyom:                boolean;
     closedTime:          Date;
@@ -130,7 +130,7 @@ export interface Market {
     requiresTranslation:          boolean;
 }
 
-export interface Series {
+export interface Serie {
     id:                  string;
     ticker:              string;
     slug:                string;
@@ -166,4 +166,129 @@ export interface Tag {
     forceShow:           boolean;
     updatedAt:           Date;
     requiresTranslation: boolean;
+}
+
+export interface ListMarketsParams {
+  limit?: number;
+  offset?: number;
+  order?: string; // Comma-separated list of fields to order by
+  ascending?: boolean;
+  id: number[];
+  slug: string[];
+  clob_token_ids: string[];
+  condition_ids: string[];
+  market_maker_address: string[];
+  liquidity_num_min?: number;
+  liquidity_num_max?: number;
+  volume_num_min?: number;
+  volume_num_max?: number;
+  start_date_min?: string;
+  start_date_max?: string;
+  end_date_min?: string;
+  end_date_max?: string;
+  tag_id?: number;
+  related_tags?: boolean;
+  cyom?: boolean;
+  uma_resolution_status?: string;
+  game_id?: string;
+  sports_market_types?: string[];
+  rewards_min_size?: number;
+  question_ids?: string[];
+  include_tag?: boolean;
+  closed?: boolean;
+}
+
+export interface ListEventsParams {
+  limit?: number;
+  offset?: number;
+  order?: string; // Comma-separated list of fields to order by
+  ascending?: boolean;
+  id: number[];
+  tag_id?: number;
+  exclude_tag_id?: number;
+  slug: string[];
+  tag_slug: string;
+  related_tags?: boolean;
+  active?: boolean;
+  archived?: boolean;
+  featured?: boolean;
+  cyom?: boolean;
+  include_chat?: boolean;
+  include_template?: boolean;
+  recurrence?: string;
+  closed?: boolean;
+  liquidity_min?: number;
+  liquidity_max?: number;
+  volume_min?: number;
+  volume_max?: number;
+  start_date_min?: string;
+  start_date_max?: string;
+  end_date_min?: string;
+  end_date_max?: string;
+}
+
+export interface ListSeriesParams {
+  limit?: number;
+  offset?: number;
+  order?: string; // Comma-separated list of fields to order by
+  ascending?: boolean;
+  slug: string[];
+  categories_ids?: number[];
+  categories_labels?: string[];
+  closed?: boolean;
+  include_chat?: boolean;
+  recurrence?: string;
+}
+
+export interface RelatedTags {
+  id: string;
+  tagID: number;
+  relatedTagID: number;
+  rank: number;
+}
+
+export interface Profile {
+  createdAt:             string;
+  proxyWallet:           string;
+  profileImage:          string;
+  displayUsernamePublic: boolean;
+  bio:                   string;
+  pseudonym:             string;
+  name:                  string;
+  users:                 User[];
+  xUsername:             string;
+  verifiedBadge:         boolean;
+}
+
+export interface User {
+    id:      string;
+    creator: boolean;
+    mod:     boolean;
+}
+
+export interface SearchParams {
+  q: string;
+  cache?: boolean;
+  events_status?: string;
+  limit_per_type?: number;
+  page?: number;
+  event_tag?: string[];
+  keep_closed_markets?: boolean;
+  sort?: string;
+  ascending?: boolean;
+  search_tags?: boolean;
+  search_profiles?: boolean;
+  recurrence?: string;
+  exclude_tag_id?: number[];
+  optimized?: boolean;
+}
+
+export interface SearchResult {
+  events: Event[];
+  tags: Tag[];
+  profiles: Profile[];
+  pagination: {
+    hasMore: boolean;
+    totalResults: number;
+  }
 }
