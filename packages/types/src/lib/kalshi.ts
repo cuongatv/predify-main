@@ -132,3 +132,93 @@ export interface Milestone {
     end_date:              Date;
     source_id:             string;
 }
+
+export interface ListSeriesParams {
+  category?: string;
+  tags?: string;
+  include_product_metadata?: boolean;
+  include_volume?: boolean;
+}
+
+export interface ListSeriesResponse {
+  series: Serie[];
+}
+
+export interface GetSeriesResponse {
+  series: Serie;
+}
+
+export interface ListMarketsParams {
+  limit?: number; //Number of results per page. Defaults to 100. Maximum value is 1000. Required range: 1 <= x <= 1000
+  cursor?: string; // Pagination cursor. Use the cursor value returned from the previous response to get the next page of results. Leave empty for the first page.
+  event_ticker?: string; // Event ticker of desired positions. Multiple event tickers can be provided as a comma-separated list (maximum 10).
+  series_ticker?: string;
+  min_created_ts?: number;
+  max_created_ts?: number;
+  min_updated_ts?: number; // Return markets updated later than this Unix timestamp. Incompatible with any other filters.
+  max_close_ts?: number;
+  min_close_ts?: number;
+  min_settled_ts?: number;
+  max_settled_ts?: number;
+  status?: string; // Filter by market status. Leave empty to return markets with any status. Available options: unopened, open, paused, closed, settled
+  tickers?: string; // Filter by specific market tickers. Comma-separated list of market tickers to retrieve.
+  mve_filter?: string;
+  include_product_metadata?: boolean;
+  include_volume?: boolean;
+}
+
+export interface ListMarketsResponse {
+  markets: Market[];
+  cursor: string;
+}
+
+export interface ListEventsParams {
+  limit?: number; /// Parameter to specify the number of results per page. Defaults to 200. Maximum value is 200. Required range: 1 <= x <= 200
+  cursor?: string; /// Pagination cursor. Use the cursor value returned from the previous response to get the next page of results. Leave empty for the first page.
+  with_nested_markets?: boolean;
+  with_milestones?: boolean;
+  status?: string; // Filter by event status. Possible values are 'open', 'closed', 'settled'. Leave empty to return events with any status.
+  series_ticker?: string;
+  min_close_ts?: number;
+}
+
+export interface ListEventsResponse {
+  events: Event[];
+  cursor: string;
+  milestones?: Milestone[];
+}
+
+export interface GetEventParams {
+  with_nested_markets?: boolean;
+}
+
+export interface GetEventResponse {
+  event: Event;
+}
+
+export interface Trade {
+  trade_id:          string;
+  ticker:            string;
+  price:             number;
+  count:             number;
+  count_fp:          string;
+  yes_price:         number;
+  no_price:          number;
+  yes_price_dollars: string;
+  no_price_dollars:  string;
+  taker_side:        string;
+  created_time:      Date;
+}
+
+export interface GetTradesParams {
+  limit?: number;
+  cursor?: string;
+  ticker?: string; // Filter by market ticker
+  min_ts?: number;
+  max_ts?: number;
+}
+
+export interface GetTradesResponse {
+  trades: Trade[];
+  cursor: string;
+}
