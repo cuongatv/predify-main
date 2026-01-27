@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
@@ -7,10 +7,7 @@ import { Kalshi } from '@predify/types';
 
 @Injectable()
 export class KalshiApiService {
-  private readonly logger = new Logger(KalshiApiService.name);
   private readonly baseUrl: string;
-  private readonly cacheMap = new Map<string, { data: unknown; expiry: number }>();
-  private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
   constructor(
     private readonly httpService: HttpService,
