@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
 import { ConfigModule } from '@nestjs/config';
 import { KalshiService } from './kalshi.service';
+import { KalshiApiService } from './kalshi-api.service';
 
 @Module({
   imports: [
@@ -11,7 +12,7 @@ import { KalshiService } from './kalshi.service';
     }),
     ConfigModule,
   ],
-  providers: [KalshiService],
-  exports: [KalshiService],
+  providers: [KalshiService, KalshiApiService],
+  exports: [KalshiService, KalshiApiService],
 })
 export class KalshiModule {}
