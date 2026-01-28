@@ -10,7 +10,6 @@ import { EventMatcherService } from '../event-matcher/event-matcher.service';
 import {
   TransformedEvent,
   TransformedMarket,
-  TransformedContract,
   TransformedSeries,
   SyncResult,
   SyncStatus,
@@ -38,9 +37,7 @@ export class MarketAggregatorService implements OnModuleInit {
   private syncInterval: NodeJS.Timeout | null = null;
   private isSyncing = false;
 
-  // Configurable sync intervals
-  private readonly polymarketIntervalMs: number;
-  private readonly kalshiIntervalMs: number;
+  // Configurable sync interval
   private readonly defaultIntervalMs = 5 * 60 * 1000; // 5 minutes
 
   // Platform sync state tracking
@@ -66,15 +63,7 @@ export class MarketAggregatorService implements OnModuleInit {
     private readonly kalshiService: KalshiService,
     private readonly configService: ConfigService,
     @Optional() private readonly eventMatcherService?: EventMatcherService
-  ) {
-    // Load configurable intervals from environment
-    this.polymarketIntervalMs =
-      parseInt(this.configService.get<string>('POLYMARKET_SYNC_INTERVAL_MS') || '', 10) ||
-      this.defaultIntervalMs;
-    this.kalshiIntervalMs =
-      parseInt(this.configService.get<string>('KALSHI_SYNC_INTERVAL_MS') || '', 10) ||
-      this.defaultIntervalMs;
-  }
+  ) {}
 
   /**
    * Initialize module and start sync schedule
@@ -149,9 +138,9 @@ export class MarketAggregatorService implements OnModuleInit {
     this.logger.log('Starting market sync from all platforms');
 
     const result: SyncResult = {
-      polymarket: { events: 0, markets: 0, contracts: 0 },
-      kalshi: { series: 0, events: 0, markets: 0, contracts: 0 },
-      total: { events: 0, markets: 0, contracts: 0 },
+      polymarket: { events: 0, markets: 0 },
+      kalshi: { series: 0, events: 0, markets: 0 },
+      total: { events: 0, markets: 0 },
     };
 
     try {
@@ -159,7 +148,7 @@ export class MarketAggregatorService implements OnModuleInit {
       const [polymarketResult, kalshiResult] = await Promise.allSettled([
         this.syncPolymarket(),
         // Stagger Kalshi sync by 5 seconds to avoid simultaneous API calls
-        new Promise<{ events: number; markets: number; contracts: number }>(
+        new Promise<{ events: number; markets: number; series: number }>(
           (resolve, reject) => {
             setTimeout(async () => {
               try {
@@ -178,10 +167,9 @@ export class MarketAggregatorService implements OnModuleInit {
         result.polymarket = {
           events: polymarketResult.value.events,
           markets: polymarketResult.value.markets,
-          contracts: polymarketResult.value.contracts,
         };
         this.logger.log(
-          `Synced from Polymarket: ${result.polymarket.events} events, ${result.polymarket.markets} markets, ${result.polymarket.contracts} contracts`
+          `Synced from Polymarket: ${result.polymarket.events} events, ${result.polymarket.markets} markets`
         );
       } else {
         this.logger.error('Failed to sync Polymarket:', polymarketResult.reason);
@@ -193,10 +181,9 @@ export class MarketAggregatorService implements OnModuleInit {
           series: kalshiResult.value.series || 0,
           events: kalshiResult.value.events,
           markets: kalshiResult.value.markets,
-          contracts: kalshiResult.value.contracts,
         };
         this.logger.log(
-          `Synced from Kalshi: ${result.kalshi.series} series, ${result.kalshi.events} events, ${result.kalshi.markets} markets, ${result.kalshi.contracts} contracts`
+          `Synced from Kalshi: ${result.kalshi.series} series, ${result.kalshi.events} events, ${result.kalshi.markets} markets`
         );
       } else {
         this.logger.error('Failed to sync Kalshi:', kalshiResult.reason);
@@ -206,12 +193,11 @@ export class MarketAggregatorService implements OnModuleInit {
       result.total = {
         events: result.polymarket.events + result.kalshi.events,
         markets: result.polymarket.markets + result.kalshi.markets,
-        contracts: result.polymarket.contracts + result.kalshi.contracts,
       };
 
       const duration = Date.now() - startTime;
       this.logger.log(
-        `Market sync completed in ${duration}ms. Total: ${result.total.events} events, ${result.total.markets} markets, ${result.total.contracts} contracts`
+        `Market sync completed in ${duration}ms. Total: ${result.total.events} events, ${result.total.markets} markets`
       );
 
       // Run batch matching if enabled and service is available
@@ -245,7 +231,6 @@ export class MarketAggregatorService implements OnModuleInit {
   async syncPolymarket(): Promise<{
     events: number;
     markets: number;
-    contracts: number;
   }> {
     const platform = 'polymarket';
     this.platformSyncState[platform].lastSyncAt = new Date();
@@ -253,7 +238,6 @@ export class MarketAggregatorService implements OnModuleInit {
 
     let eventsCount = 0;
     let marketsCount = 0;
-    let contractsCount = 0;
 
     try {
       // Fetch events from Polymarket (primary entry point)
@@ -263,8 +247,7 @@ export class MarketAggregatorService implements OnModuleInit {
         try {
           const result = await this.storeEvent(event);
           eventsCount++;
-          marketsCount += result.markets;
-          contractsCount += result.contracts;
+          marketsCount += result;
         } catch (error) {
           this.logger.error(
             `Error storing Polymarket event ${event.externalId}:`,
@@ -279,10 +262,10 @@ export class MarketAggregatorService implements OnModuleInit {
       this.platformSyncState[platform].lastError = null;
 
       this.logger.log(
-        `Polymarket sync complete: ${eventsCount} events, ${marketsCount} markets, ${contractsCount} contracts`
+        `Polymarket sync complete: ${eventsCount} events, ${marketsCount} markets`
       );
 
-      return { events: eventsCount, markets: marketsCount, contracts: contractsCount };
+      return { events: eventsCount, markets: marketsCount };
     } catch (error) {
       // Update sync state on error with exponential backoff tracking
       this.platformSyncState[platform].errorCount++;
@@ -301,7 +284,6 @@ export class MarketAggregatorService implements OnModuleInit {
     series: number;
     events: number;
     markets: number;
-    contracts: number;
   }> {
     const platform = 'kalshi';
     this.platformSyncState[platform].lastSyncAt = new Date();
@@ -310,11 +292,10 @@ export class MarketAggregatorService implements OnModuleInit {
     let seriesCount = 0;
     let eventsCount = 0;
     let marketsCount = 0;
-    let contractsCount = 0;
 
     try {
       // Step 1: Fetch and store Series
-      const seriesList = await this.kalshiService.fetchSeries(100);
+      const seriesList = await this.kalshiService.fetchSeries();
       for (const series of seriesList) {
         try {
           await this.storeSeries(series);
@@ -325,14 +306,13 @@ export class MarketAggregatorService implements OnModuleInit {
       }
 
       // Step 2: Fetch and store Events (with nested markets)
-      const events = await this.kalshiService.fetchEvents(100);
+      const events = await this.kalshiService.fetchEvents();
 
       for (const event of events) {
         try {
           const result = await this.storeEvent(event);
           eventsCount++;
-          marketsCount += result.markets;
-          contractsCount += result.contracts;
+          marketsCount += result;
         } catch (error) {
           this.logger.error(
             `Error storing Kalshi event ${event.externalId}:`,
@@ -347,14 +327,13 @@ export class MarketAggregatorService implements OnModuleInit {
       this.platformSyncState[platform].lastError = null;
 
       this.logger.log(
-        `Kalshi sync complete: ${seriesCount} series, ${eventsCount} events, ${marketsCount} markets, ${contractsCount} contracts`
+        `Kalshi sync complete: ${seriesCount} series, ${eventsCount} events, ${marketsCount} markets`
       );
 
       return {
         series: seriesCount,
         events: eventsCount,
         markets: marketsCount,
-        contracts: contractsCount,
       };
     } catch (error) {
       // Update sync state on error
@@ -373,7 +352,7 @@ export class MarketAggregatorService implements OnModuleInit {
   async syncEvent(
     platform: 'polymarket' | 'kalshi',
     externalId: string
-  ): Promise<{ markets: number; contracts: number } | null> {
+  ): Promise<{ markets: number } | null> {
     this.logger.log(`Syncing event ${externalId} from ${platform}`);
 
     try {
@@ -390,11 +369,11 @@ export class MarketAggregatorService implements OnModuleInit {
         return null;
       }
 
-      const result = await this.storeEvent(event);
+      const marketsCount = await this.storeEvent(event);
       this.logger.log(
-        `Successfully synced event ${externalId} from ${platform}: ${result.markets} markets, ${result.contracts} contracts`
+        `Successfully synced event ${externalId} from ${platform}: ${marketsCount} markets`
       );
-      return result;
+      return { markets: marketsCount };
     } catch (error) {
       this.logger.error(
         `Error syncing event ${externalId} from ${platform}:`,
@@ -457,13 +436,12 @@ export class MarketAggregatorService implements OnModuleInit {
   }
 
   /**
-   * Store an Event with its Markets and Contracts (upsert)
+   * Store an Event with its Markets (upsert)
    */
   private async storeEvent(
     event: TransformedEvent
-  ): Promise<{ markets: number; contracts: number }> {
+  ): Promise<number> {
     let marketsCount = 0;
-    let contractsCount = 0;
 
     try {
       // Find series ID for Kalshi events
@@ -541,12 +519,11 @@ export class MarketAggregatorService implements OnModuleInit {
 
       // Store markets within this event
       for (const market of event.markets) {
-        const result = await this.storeMarket(eventId, market);
+        await this.storeMarket(eventId, market);
         marketsCount++;
-        contractsCount += result.contracts;
       }
 
-      return { markets: marketsCount, contracts: contractsCount };
+      return marketsCount;
     } catch (error) {
       this.logger.error(`Error in storeEvent for ${event.externalId}:`, error);
       throw error;
@@ -554,13 +531,13 @@ export class MarketAggregatorService implements OnModuleInit {
   }
 
   /**
-   * Store a Market with its Contracts (upsert)
+   * Store a Market (upsert)
+   * Outcome data is stored directly on the market, not as separate contracts
    */
   private async storeMarket(
     eventId: string,
     market: TransformedMarket
-  ): Promise<{ contracts: number }> {
-    let contractsCount = 0;
+  ): Promise<void> {
 
     try {
       // Check if market exists
@@ -575,11 +552,9 @@ export class MarketAggregatorService implements OnModuleInit {
         )
         .limit(1);
 
-      let marketId: string;
-
       if (existingMarket) {
         // Update existing market
-        const [updated] = await this.db
+        await this.db
           .update(schema.markets)
           .set({
             eventId,
@@ -596,6 +571,19 @@ export class MarketAggregatorService implements OnModuleInit {
             marketSlug: market.marketSlug,
             ticker: market.ticker,
             marketType: market.marketType,
+            // Outcome data
+            outcomes: market.outcomes,
+            outcomePrices: market.outcomePrices,
+            clobTokenIds: market.clobTokenIds,
+            yesBid: market.yesBid ? String(market.yesBid) : null,
+            yesAsk: market.yesAsk ? String(market.yesAsk) : null,
+            noBid: market.noBid ? String(market.noBid) : null,
+            noAsk: market.noAsk ? String(market.noAsk) : null,
+            yesSubTitle: market.yesSubTitle,
+            noSubTitle: market.noSubTitle,
+            lastPrice: market.lastPrice ? String(market.lastPrice) : null,
+            bestBid: market.bestBid ? String(market.bestBid) : null,
+            bestAsk: market.bestAsk ? String(market.bestAsk) : null,
             totalVolume: market.totalVolume,
             totalLiquidity: market.totalLiquidity,
             tags: market.tags,
@@ -604,11 +592,9 @@ export class MarketAggregatorService implements OnModuleInit {
           })
           .where(eq(schema.markets.id, existingMarket.id))
           .returning();
-
-        marketId = updated.id;
       } else {
         // Insert new market
-        const [inserted] = await this.db
+        await this.db
           .insert(schema.markets)
           .values({
             eventId,
@@ -627,97 +613,33 @@ export class MarketAggregatorService implements OnModuleInit {
             marketSlug: market.marketSlug,
             ticker: market.ticker,
             marketType: market.marketType,
+            // Outcome data
+            outcomes: market.outcomes,
+            outcomePrices: market.outcomePrices,
+            clobTokenIds: market.clobTokenIds,
+            yesBid: market.yesBid ? String(market.yesBid) : null,
+            yesAsk: market.yesAsk ? String(market.yesAsk) : null,
+            noBid: market.noBid ? String(market.noBid) : null,
+            noAsk: market.noAsk ? String(market.noAsk) : null,
+            yesSubTitle: market.yesSubTitle,
+            noSubTitle: market.noSubTitle,
+            lastPrice: market.lastPrice ? String(market.lastPrice) : null,
+            bestBid: market.bestBid ? String(market.bestBid) : null,
+            bestAsk: market.bestAsk ? String(market.bestAsk) : null,
             totalVolume: market.totalVolume,
             totalLiquidity: market.totalLiquidity,
             tags: market.tags,
             metadata: market.metadata,
           })
           .returning();
-
-        marketId = inserted.id;
       }
-
-      // Store contracts within this market
-      for (const contract of market.contracts) {
-        await this.storeContract(marketId, market.platform, contract);
-        contractsCount++;
-      }
-
-      return { contracts: contractsCount };
     } catch (error) {
       this.logger.error(`Error in storeMarket for ${market.externalId}:`, error);
       throw error;
     }
   }
 
-  /**
-   * Store a Contract in database (upsert)
-   */
-  private async storeContract(
-    marketId: string,
-    platform: 'polymarket' | 'kalshi',
-    contract: TransformedContract
-  ): Promise<void> {
-    try {
-      // Check if contract exists
-      const [existingContract] = await this.db
-        .select()
-        .from(schema.contracts)
-        .where(
-          and(
-            eq(schema.contracts.externalId, contract.externalId),
-            eq(schema.contracts.platform, platform)
-          )
-        )
-        .limit(1);
 
-      if (existingContract) {
-        // Update existing contract
-        await this.db
-          .update(schema.contracts)
-          .set({
-            marketId,
-            name: contract.name,
-            outcome: contract.outcome,
-            currentPrice: contract.currentPrice,
-            bidPrice: contract.bidPrice,
-            askPrice: contract.askPrice,
-            volume: contract.volume,
-            liquidity: contract.liquidity,
-            tokenId: contract.tokenId,
-            clobTokenId: contract.clobTokenId,
-            isWinner: contract.isWinner,
-            metadata: contract.metadata,
-            updatedAt: new Date(),
-          })
-          .where(eq(schema.contracts.id, existingContract.id));
-      } else {
-        // Insert new contract
-        await this.db.insert(schema.contracts).values({
-          marketId,
-          platform,
-          externalId: contract.externalId,
-          name: contract.name,
-          outcome: contract.outcome,
-          currentPrice: contract.currentPrice,
-          bidPrice: contract.bidPrice,
-          askPrice: contract.askPrice,
-          volume: contract.volume,
-          liquidity: contract.liquidity,
-          tokenId: contract.tokenId,
-          clobTokenId: contract.clobTokenId,
-          isWinner: contract.isWinner,
-          metadata: contract.metadata,
-        });
-      }
-    } catch (error) {
-      this.logger.error(
-        `Error in storeContract for ${contract.externalId}:`,
-        error
-      );
-      throw error;
-    }
-  }
 
   // ==========================================================================
   // Status Methods

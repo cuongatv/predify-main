@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
@@ -6,7 +6,6 @@ import { Polymarket } from '@predify/types';
 
 @Injectable()
 export class PolymarketApiService {
-  private readonly logger = new Logger(PolymarketApiService.name);
   private readonly baseUrl: string;
   private readonly requestTimeout = 10000; // 10 seconds
 
