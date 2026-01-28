@@ -2,20 +2,20 @@
 
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
-import { useMarketGroup } from '@/hooks/useMarketGroups';
+import { useEventGroup } from '@/hooks/useEventGroups';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatVolume, formatDate } from '@/utils/format';
 import { notFound } from 'next/navigation';
-import type { OutcomeComparison, MarketGroupEvent } from '@/hooks/useMarketGroups';
+import type { OutcomeComparison, EventGroupEvent } from '@/hooks/useEventGroups';
 
 interface Props {
   marketId: string;
 }
 
 export function MarketDetailContent({ marketId }: Props) {
-  const { data: marketGroup, isLoading, error } = useMarketGroup(marketId);
+  const { data: eventGroup, isLoading, error } = useEventGroup(marketId);
 
   if (error?.statusCode === 404) {
     notFound();
@@ -25,13 +25,13 @@ export function MarketDetailContent({ marketId }: Props) {
     return <MarketDetailSkeleton />;
   }
 
-  if (!marketGroup) {
+  if (!eventGroup) {
     return null;
   }
 
   const hasBothPlatforms =
-    marketGroup.platforms.some((p) => p.platform === 'polymarket') &&
-    marketGroup.platforms.some((p) => p.platform === 'kalshi');
+    eventGroup.platforms.some((p) => p.platform === 'polymarket') &&
+    eventGroup.platforms.some((p) => p.platform === 'kalshi');
 
   return (
     <div>
@@ -52,14 +52,14 @@ export function MarketDetailContent({ marketId }: Props) {
             <div className="flex-1">
               <div className="flex items-center gap-3 mb-2 flex-wrap">
                 <h1 className="text-2xl md:text-3xl font-bold">
-                  {marketGroup.name}
+                  {eventGroup.name}
                 </h1>
                 {hasBothPlatforms ? (
                   <Badge className="bg-gradient-to-r from-violet-500/20 to-blue-500/20 text-violet-300 border-violet-500/30">
                     Cross-Platform
                   </Badge>
                 ) : (
-                  marketGroup.platforms.map((p) => (
+                  eventGroup.platforms.map((p) => (
                     <Badge
                       key={p.platform}
                       className={
@@ -73,12 +73,12 @@ export function MarketDetailContent({ marketId }: Props) {
                   ))
                 )}
               </div>
-              {marketGroup.category && (
+              {eventGroup.category && (
                 <Badge
                   variant="outline"
                   className="border-zinc-600 text-zinc-300"
                 >
-                  {marketGroup.category}
+                  {eventGroup.category}
                 </Badge>
               )}
             </div>
@@ -89,31 +89,31 @@ export function MarketDetailContent({ marketId }: Props) {
             <Card className="bg-white/10 backdrop-blur border-white/20 px-4 py-3 text-white">
               <p className="text-xs text-zinc-400">Total Volume</p>
               <p className="text-xl font-bold">
-                {formatVolume(marketGroup.totalVolume)}
+                {formatVolume(eventGroup.totalVolume)}
               </p>
             </Card>
             <Card className="bg-white/10 backdrop-blur border-white/20 px-4 py-3 text-white">
               <p className="text-xs text-zinc-400">Open Interest</p>
               <p className="text-xl font-bold">
-                {formatVolume(marketGroup.totalLiquidity)}
+                {formatVolume(eventGroup.totalLiquidity)}
               </p>
             </Card>
             <Card className="bg-white/10 backdrop-blur border-white/20 px-4 py-3 text-white">
               <p className="text-xs text-zinc-400">Markets</p>
-              <p className="text-xl font-bold">{marketGroup.marketCount}</p>
+              <p className="text-xl font-bold">{eventGroup.marketCount}</p>
             </Card>
             <Card className="bg-white/10 backdrop-blur border-white/20 px-4 py-3 text-white">
               <p className="text-xs text-zinc-400">Platforms</p>
               <p className="text-xl font-bold">
-                {marketGroup.platforms.length}
+                {eventGroup.platforms.length}
               </p>
             </Card>
           </div>
 
           {/* Description */}
-          {marketGroup.description && (
+          {eventGroup.description && (
             <p className="text-zinc-300 line-clamp-3">
-              {marketGroup.description}
+              {eventGroup.description}
             </p>
           )}
         </div>
@@ -122,8 +122,8 @@ export function MarketDetailContent({ marketId }: Props) {
       {/* Content */}
       <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-6">
         {/* Platform Comparison Section */}
-        {marketGroup.outcomeComparison &&
-          marketGroup.outcomeComparison.length > 0 && (
+        {eventGroup.outcomeComparison &&
+          eventGroup.outcomeComparison.length > 0 && (
             <section className="mb-8">
               <h2 className="text-2xl font-semibold mb-4">
                 Price Comparison
@@ -133,7 +133,7 @@ export function MarketDetailContent({ marketId }: Props) {
                 opportunities
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {marketGroup.outcomeComparison.map((comparison) => (
+                {eventGroup.outcomeComparison.map((comparison) => (
                   <OutcomeComparisonCard
                     key={comparison.outcome}
                     comparison={comparison}
@@ -147,7 +147,7 @@ export function MarketDetailContent({ marketId }: Props) {
         <section>
           <h2 className="text-2xl font-semibold mb-4">Events by Platform</h2>
           <div className="space-y-6">
-            {marketGroup.events.map((event) => (
+            {eventGroup.events.map((event) => (
               <EventCard key={event.id} event={event} />
             ))}
           </div>
@@ -169,31 +169,31 @@ function OutcomeComparisonCard({
       </CardHeader>
       <CardContent>
         <div className="space-y-2">
-          {comparison.contracts.map((contract) => {
-            const price = contract.currentPrice
-              ? (parseFloat(contract.currentPrice) * 100).toFixed(0)
+          {comparison.prices.map((priceData) => {
+            const price = priceData.price !== null
+              ? (priceData.price * 100).toFixed(0)
               : '-';
-            const bid = contract.bidPrice
-              ? (parseFloat(contract.bidPrice) * 100).toFixed(0)
+            const bid = priceData.bidPrice !== null && priceData.bidPrice !== undefined
+              ? (priceData.bidPrice * 100).toFixed(0)
               : null;
-            const ask = contract.askPrice
-              ? (parseFloat(contract.askPrice) * 100).toFixed(0)
+            const ask = priceData.askPrice !== null && priceData.askPrice !== undefined
+              ? (priceData.askPrice * 100).toFixed(0)
               : null;
 
             return (
               <div
-                key={contract.contractId}
+                key={priceData.marketId}
                 className="flex items-center justify-between"
               >
                 <Badge
                   variant="secondary"
                   className={
-                    contract.platform === 'polymarket'
+                    priceData.platform === 'polymarket'
                       ? 'bg-violet-500/10 text-violet-600 dark:text-violet-400 border-0'
                       : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-0'
                   }
                 >
-                  {contract.platform === 'polymarket' ? 'Polymarket' : 'Kalshi'}
+                  {priceData.platform === 'polymarket' ? 'Polymarket' : 'Kalshi'}
                 </Badge>
                 <div className="text-right">
                   <span className="text-lg font-bold">{price}%</span>
@@ -212,7 +212,7 @@ function OutcomeComparisonCard({
   );
 }
 
-function EventCard({ event }: { event: MarketGroupEvent }) {
+function EventCard({ event }: { event: EventGroupEvent }) {
   return (
     <Card>
       <CardHeader>
@@ -249,45 +249,63 @@ function EventCard({ event }: { event: MarketGroupEvent }) {
           <div key={market.id} className="mb-4 last:mb-0">
             <h4 className="font-medium mb-2">{market.name}</h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-              {market.contracts.map((contract) => {
-                const price = contract.currentPrice
-                  ? (parseFloat(contract.currentPrice) * 100).toFixed(0)
-                  : '-';
-                const bid = contract.bidPrice
-                  ? (parseFloat(contract.bidPrice) * 100).toFixed(0)
-                  : null;
-                const ask = contract.askPrice
-                  ? (parseFloat(contract.askPrice) * 100).toFixed(0)
-                  : null;
+              {/* Polymarket: Display outcomes array */}
+              {event.platform === 'polymarket' && market.outcomes && market.outcomePrices && (
+                market.outcomes.map((outcome, index) => {
+                  const price = market.outcomePrices?.[index] !== null && market.outcomePrices?.[index] !== undefined
+                    ? (market.outcomePrices[index] * 100).toFixed(0)
+                    : '-';
 
-                return (
-                  <div
-                    key={contract.id}
-                    className={`flex items-center justify-between p-2 rounded-md border ${
-                      contract.isWinner === true
-                        ? 'border-green-500/30 bg-green-500/5'
-                        : 'border-border'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm">{contract.name}</span>
-                      {contract.isWinner === true && (
-                        <Badge className="bg-green-500/10 text-green-600 dark:text-green-400 border-0 text-xs">
-                          Winner
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="text-right">
+                  return (
+                    <div
+                      key={`${market.id}-${outcome}`}
+                      className="flex items-center justify-between p-2 rounded-md border border-border"
+                    >
+                      <span className="text-sm">{outcome}</span>
                       <span className="font-bold">{price}%</span>
-                      {bid && ask && (
-                        <div className="text-xs text-muted-foreground">
-                          {bid}¢/{ask}¢
-                        </div>
+                    </div>
+                  );
+                })
+              )}
+              {/* Kalshi: Display yes/no prices */}
+              {event.platform === 'kalshi' && (
+                <>
+                  <div className="flex items-center justify-between p-2 rounded-md border border-border">
+                    <span className="text-sm">{market.yesSubTitle || 'Yes'}</span>
+                    <div className="text-right">
+                      {market.yesBid && market.yesAsk ? (
+                        <>
+                          <span className="font-bold">
+                            {((parseFloat(market.yesBid) + parseFloat(market.yesAsk)) / 2 * 100).toFixed(0)}%
+                          </span>
+                          <div className="text-xs text-muted-foreground">
+                            {(parseFloat(market.yesBid) * 100).toFixed(0)}¢/{(parseFloat(market.yesAsk) * 100).toFixed(0)}¢
+                          </div>
+                        </>
+                      ) : (
+                        <span className="font-bold">-</span>
                       )}
                     </div>
                   </div>
-                );
-              })}
+                  <div className="flex items-center justify-between p-2 rounded-md border border-border">
+                    <span className="text-sm">{market.noSubTitle || 'No'}</span>
+                    <div className="text-right">
+                      {market.noBid && market.noAsk ? (
+                        <>
+                          <span className="font-bold">
+                            {((parseFloat(market.noBid) + parseFloat(market.noAsk)) / 2 * 100).toFixed(0)}%
+                          </span>
+                          <div className="text-xs text-muted-foreground">
+                            {(parseFloat(market.noBid) * 100).toFixed(0)}¢/{(parseFloat(market.noAsk) * 100).toFixed(0)}¢
+                          </div>
+                        </>
+                      ) : (
+                        <span className="font-bold">-</span>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         ))}

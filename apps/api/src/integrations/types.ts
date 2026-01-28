@@ -6,7 +6,6 @@ export type {
   // Event hierarchy types
   TransformedEvent,
   TransformedMarket,
-  TransformedContract,
   TransformedPriceHistory,
   // Series types (Kalshi-only)
   TransformedSeries,
@@ -14,7 +13,8 @@ export type {
   SyncResult,
   SyncStatus,
   PlatformSyncStatus,
-  // Legacy types (for backward compatibility)
+  // Legacy types (DEPRECATED - for backward compatibility only)
+  TransformedContract,
   LegacyTransformedMarket,
   LegacyTransformedContract,
 } from '@predify/types';

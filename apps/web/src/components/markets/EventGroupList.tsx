@@ -1,25 +1,25 @@
 'use client';
 
-import { MarketGroupTable } from './MarketGroupTable';
-import { MarketGroupCard } from './MarketGroupCard';
+import { EventGroupTable } from './EventGroupTable';
+import { EventGroupCard } from './EventGroupCard';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { MarketGroupListItem } from '@/hooks/useMarketGroups';
+import type { EventGroupListItem } from '@/hooks/useEventGroups';
 
-interface MarketGroupListProps {
-  marketGroups: MarketGroupListItem[];
+interface EventGroupListProps {
+  eventGroups: EventGroupListItem[];
   isLoading?: boolean;
 }
 
-export function MarketGroupList({
-  marketGroups,
+export function EventGroupList({
+  eventGroups,
   isLoading = false,
-}: MarketGroupListProps) {
+}: EventGroupListProps) {
   if (isLoading) {
     return (
       <>
         {/* Desktop: Table skeleton */}
         <div className="hidden md:block">
-          <MarketGroupTable marketGroups={[]} isLoading />
+          <EventGroupTable eventGroups={[]} isLoading />
         </div>
 
         {/* Mobile: Card skeletons */}
@@ -41,7 +41,7 @@ export function MarketGroupList({
     );
   }
 
-  if (marketGroups.length === 0) {
+  if (eventGroups.length === 0) {
     return (
       <div className="rounded-lg border border-border p-8 text-center">
         <p className="text-muted-foreground">
@@ -55,15 +55,19 @@ export function MarketGroupList({
     <>
       {/* Desktop: Table view */}
       <div className="hidden md:block">
-        <MarketGroupTable marketGroups={marketGroups} />
+        <EventGroupTable eventGroups={eventGroups} />
       </div>
 
       {/* Mobile: Card view */}
       <div className="md:hidden space-y-3">
-        {marketGroups.map((group) => (
-          <MarketGroupCard key={group.id} marketGroup={group} />
+        {eventGroups.map((group) => (
+          <EventGroupCard key={group.id} eventGroup={group} />
         ))}
       </div>
     </>
   );
 }
+
+// Legacy export for backward compatibility
+/** @deprecated Use EventGroupList instead */
+export const MarketGroupList = EventGroupList;

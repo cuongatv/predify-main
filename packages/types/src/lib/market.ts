@@ -21,10 +21,10 @@ export interface Series {
 }
 
 /**
- * MarketGroup - Cross-platform linking entity
- * Primary display unit for aggregated market views
+ * EventGroup - Cross-platform linking entity (renamed from MarketGroup)
+ * Primary display unit for aggregated event views
  */
-export interface MarketGroup {
+export interface EventGroup {
   id: string;
   name: string;
   description: string | null;
@@ -46,7 +46,7 @@ export interface Event {
   platform: Platform;
   externalId: string;
   seriesId: string | null;
-  marketGroupId: string | null;
+  eventGroupId: string | null;
   name: string;
   description: string | null;
   category: string | null;
@@ -67,6 +67,7 @@ export interface Event {
 /**
  * Market - Polymarket Market / Kalshi Market
  * Individual tradable market within an event
+ * NOTE: Outcome data stored directly on market, not as separate contracts
  */
 export interface Market {
   id: string;
@@ -86,9 +87,24 @@ export interface Market {
   // Polymarket-specific
   conditionId: string | null;
   marketSlug: string | null;
+  // Polymarket outcome data (stored directly on market)
+  outcomes: string[] | null; // Array of outcome labels: ["Yes", "No"] or ["Trump", "Harris", ...]
+  outcomePrices: number[] | null; // Array of prices: [0.45, 0.55]
+  clobTokenIds: string[] | null; // Array of token IDs for trading
   // Kalshi-specific
   ticker: string | null;
   marketType: string | null;
+  // Kalshi outcome data (binary yes/no)
+  yesBid: string | null;
+  yesAsk: string | null;
+  noBid: string | null;
+  noAsk: string | null;
+  yesSubTitle: string | null;
+  noSubTitle: string | null;
+  // Common price data
+  lastPrice: string | null;
+  bestBid: string | null;
+  bestAsk: string | null;
   // Aggregated data
   totalVolume: string;
   totalLiquidity: string;
@@ -99,8 +115,8 @@ export interface Market {
 }
 
 /**
- * Contract - Individual tradeable outcome
- * One per outcome for Polymarket, two (Yes/No) for Kalshi
+ * Contract - Individual tradeable outcome (DEPRECATED - kept for backward compatibility)
+ * @deprecated Outcome data is now stored directly on Market
  */
 export interface Contract {
   id: string;
@@ -110,15 +126,12 @@ export interface Contract {
   name: string;
   outcome: string | null;
   currentPrice: string;
-  // Kalshi bid/ask prices
   bidPrice: string | null;
   askPrice: string | null;
   volume: string;
   liquidity: string;
-  // Polymarket-specific
   tokenId: string | null;
   clobTokenId: string | null;
-  // Resolution
   isWinner: boolean | null;
   metadata: Record<string, unknown> | null;
   createdAt: string;
@@ -126,7 +139,8 @@ export interface Contract {
 }
 
 /**
- * Price - Historical price snapshot
+ * Price - Historical price snapshot (DEPRECATED - kept for backward compatibility)
+ * @deprecated Will be replaced by market-level price history
  */
 export interface Price {
   id: string;
@@ -140,7 +154,7 @@ export interface Price {
 }
 
 /**
- * MarketActivityEvent - Market activity logs (renamed from Event)
+ * MarketActivityEvent - Market activity logs
  */
 export interface MarketActivityEvent {
   id: string;
@@ -163,9 +177,9 @@ export interface SeriesWithEvents extends Series {
 }
 
 /**
- * MarketGroup with related events from all platforms
+ * EventGroup with related events from all platforms
  */
-export interface MarketGroupWithEvents extends MarketGroup {
+export interface EventGroupWithEvents extends EventGroup {
   events: EventWithMarkets[];
 }
 
@@ -173,21 +187,7 @@ export interface MarketGroupWithEvents extends MarketGroup {
  * Event with related markets
  */
 export interface EventWithMarkets extends Event {
-  markets: MarketWithContracts[];
-}
-
-/**
- * Market with contracts
- */
-export interface MarketWithContracts extends Market {
-  contracts: Contract[];
-}
-
-/**
- * Contract with price history
- */
-export interface ContractWithPrices extends Contract {
-  prices: Price[];
+  markets: Market[];
 }
 
 // ============================================================================
@@ -195,8 +195,108 @@ export interface ContractWithPrices extends Contract {
 // ============================================================================
 
 /**
- * Market index list item (for /markets endpoint)
- * Can be either a MarketGroup (cross-platform) or standalone Event
+ * Event group list item (for /event-groups endpoint)
+ * Can be a cross-platform group or standalone event
+ */
+export interface EventGroupListItem {
+  id: string;
+  name: string;
+  description: string | null;
+  category: string | null;
+  slug: string | null;
+  matchConfidence: string | null;
+  isManualMatch: boolean | null;
+  eventCount: number;
+  marketCount: number;
+  totalVolume: string;
+  totalLiquidity: string;
+  endDate: string | null;
+  platforms: {
+    platform: Platform;
+    eventCount: number;
+    marketCount?: number;
+  }[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Full event group detail response
+ */
+export interface EventGroupDetail {
+  id: string;
+  name: string;
+  description: string | null;
+  category: string | null;
+  slug: string | null;
+  matchConfidence: string | null;
+  isManualMatch: boolean | null;
+  eventCount: number;
+  marketCount: number;
+  totalVolume: string;
+  totalLiquidity: string;
+  platforms: {
+    platform: Platform;
+    eventCount: number;
+    marketCount: number;
+  }[];
+  outcomeComparison: OutcomeComparison[];
+  events: EventWithMarkets[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Outcome comparison across platforms
+ */
+export interface OutcomeComparison {
+  outcome: string;
+  prices: {
+    platform: Platform;
+    marketId: string;
+    price: number | null;
+    bidPrice?: number | null;
+    askPrice?: number | null;
+  }[];
+}
+
+/**
+ * Price point for charts
+ */
+export interface PricePoint {
+  timestamp: string;
+  price: string;
+  bidPrice?: string;
+  askPrice?: string;
+  volume: string | null;
+}
+
+/**
+ * Market history response for charts
+ */
+export interface MarketHistoryResponse {
+  marketId: string;
+  platform: Platform;
+  interval: '1h' | '1d' | '1w';
+  data: PricePoint[];
+}
+
+// ============================================================================
+// Legacy Types (DEPRECATED - for backward compatibility during migration)
+// ============================================================================
+
+/**
+ * @deprecated Use EventGroup instead
+ */
+export interface MarketGroup extends EventGroup {}
+
+/**
+ * @deprecated Use EventGroupWithEvents instead
+ */
+export interface MarketGroupWithEvents extends EventGroupWithEvents {}
+
+/**
+ * @deprecated Use EventGroupListItem instead
  */
 export interface MarketListItem {
   id: string;
@@ -218,7 +318,7 @@ export interface MarketListItem {
 }
 
 /**
- * Full market detail response
+ * @deprecated Use EventGroupDetail instead
  */
 export interface MarketDetail {
   id: string;
@@ -235,51 +335,25 @@ export interface MarketDetail {
 }
 
 /**
- * Outcome comparison across platforms
- */
-export interface OutcomeComparison {
-  outcome: string;
-  prices: {
-    platform: Platform;
-    price: string;
-    bidPrice?: string;
-    askPrice?: string;
-  }[];
-}
-
-/**
- * Price point for charts
- */
-export interface PricePoint {
-  timestamp: string;
-  price: string;
-  bidPrice?: string;
-  askPrice?: string;
-  volume: string | null;
-}
-
-/**
- * Market history response for charts
- */
-export interface MarketHistoryResponse {
-  marketId: string;
-  contractId: string;
-  platform: Platform;
-  outcome: string;
-  interval: '1h' | '1d' | '1w';
-  data: PricePoint[];
-}
-
-// ============================================================================
-// Legacy Types (for backward compatibility during migration)
-// ============================================================================
-
-/**
  * @deprecated Use MarketActivityEvent instead
  */
 export type MarketEvent = MarketActivityEvent;
 
 /**
+ * @deprecated Use Market with outcome fields instead
+ */
+export interface MarketWithContracts extends Market {
+  contracts: Contract[];
+}
+
+/**
  * @deprecated Use Price instead
  */
 export type PriceHistory = Price;
+
+/**
+ * @deprecated Contracts no longer used
+ */
+export interface ContractWithPrices extends Contract {
+  prices: Price[];
+}

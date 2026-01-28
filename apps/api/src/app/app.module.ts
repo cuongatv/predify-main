@@ -5,7 +5,7 @@ import { AppService } from './app.service';
 import { DatabaseModule } from '../database';
 import { MarketsModule } from '../markets/markets.module';
 import { EventsModule } from '../events/events.module';
-import { MarketGroupsModule } from '../market-groups/market-groups.module';
+import { EventGroupsModule } from '../event-groups/event-groups.module';
 import { SeriesModule } from '../series/series.module';
 import { IntegrationsModule } from '../integrations';
 import { AdminModule } from '../admin/admin.module';
@@ -19,7 +19,7 @@ import { AdminModule } from '../admin/admin.module';
     DatabaseModule,
     MarketsModule,
     EventsModule,
-    MarketGroupsModule,
+    EventGroupsModule,
     SeriesModule,
     IntegrationsModule,
     AdminModule,

@@ -8,7 +8,7 @@ export interface ListEventsInput {
   platform?: 'polymarket' | 'kalshi';
   category?: string;
   status?: 'active' | 'closed' | 'resolved';
-  hasMarketGroup?: boolean;
+  hasEventGroup?: boolean;
   limit: number;
   offset: number;
   sort: string;
@@ -26,18 +26,26 @@ export class EventsService {
    * List all events with pagination and filters
    */
   async findAll(query: ListEventsInput) {
-    const { platform, category, status, hasMarketGroup, limit, offset, sort, order } =
-      query;
+    const {
+      platform,
+      category,
+      status,
+      hasEventGroup,
+      limit,
+      offset,
+      sort,
+      order,
+    } = query;
 
     // Build dynamic where conditions
     const conditions: SQL[] = [];
     if (platform) conditions.push(eq(schema.events.platform, platform));
     if (category) conditions.push(eq(schema.events.category, category));
     if (status) conditions.push(eq(schema.events.status, status));
-    if (hasMarketGroup === true) {
-      conditions.push(sql`${schema.events.marketGroupId} IS NOT NULL`);
-    } else if (hasMarketGroup === false) {
-      conditions.push(sql`${schema.events.marketGroupId} IS NULL`);
+    if (hasEventGroup === true) {
+      conditions.push(sql`${schema.events.eventGroupId} IS NOT NULL`);
+    } else if (hasEventGroup === false) {
+      conditions.push(sql`${schema.events.eventGroupId} IS NULL`);
     }
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -46,7 +54,7 @@ export class EventsService {
     const sortColumn = this.getSortColumn(sort);
     const orderFn = order === 'desc' ? desc : asc;
 
-    // Get events with aggregated market/contract data
+    // Get events with aggregated market data
     const eventsWithStats = await this.db
       .select({
         // Event fields
@@ -63,7 +71,7 @@ export class EventsService {
         eventTicker: schema.events.eventTicker,
         seriesTicker: schema.events.seriesTicker,
         mutuallyExclusive: schema.events.mutuallyExclusive,
-        marketGroupId: schema.events.marketGroupId,
+        eventGroupId: schema.events.eventGroupId,
         seriesId: schema.events.seriesId,
         createdAt: schema.events.createdAt,
         updatedAt: schema.events.updatedAt,
@@ -107,7 +115,7 @@ export class EventsService {
         eventTicker: event.eventTicker,
         seriesTicker: event.seriesTicker,
         mutuallyExclusive: event.mutuallyExclusive,
-        marketGroupId: event.marketGroupId,
+        eventGroupId: event.eventGroupId,
         seriesId: event.seriesId,
         marketCount: Number(event.marketCount),
         totalVolume: event.totalVolume || '0',
@@ -125,19 +133,16 @@ export class EventsService {
   }
 
   /**
-   * Get single event with all markets and contracts
+   * Get single event with all markets
+   * NOTE: Using market-level outcome data instead of contracts
    */
   async findOne(id: string) {
     const event = await this.db.query.events.findFirst({
       where: eq(schema.events.id, id),
       with: {
         series: true,
-        marketGroup: true,
-        markets: {
-          with: {
-            contracts: true,
-          },
-        },
+        eventGroup: true,
+        markets: true,
       },
     });
 
@@ -152,10 +157,6 @@ export class EventsService {
     );
     const totalLiquidity = event.markets.reduce(
       (sum, m) => sum + parseFloat(m.totalLiquidity || '0'),
-      0
-    );
-    const contractCount = event.markets.reduce(
-      (sum, m) => sum + m.contracts.length,
       0
     );
 
@@ -178,7 +179,6 @@ export class EventsService {
       updatedAt: event.updatedAt,
       // Aggregated stats
       marketCount: event.markets.length,
-      contractCount,
       totalVolume: totalVolume.toFixed(2),
       totalLiquidity: totalLiquidity.toFixed(2),
       // Series (Kalshi)
@@ -190,16 +190,16 @@ export class EventsService {
             category: event.series.category,
           }
         : null,
-      // MarketGroup if linked
-      marketGroup: event.marketGroup
+      // EventGroup if linked
+      eventGroup: event.eventGroup
         ? {
-            id: event.marketGroup.id,
-            name: event.marketGroup.name,
-            slug: event.marketGroup.slug,
-            category: event.marketGroup.category,
+            id: event.eventGroup.id,
+            name: event.eventGroup.name,
+            slug: event.eventGroup.slug,
+            category: event.eventGroup.category,
           }
         : null,
-      // Markets with contracts
+      // Markets with outcome data
       markets: event.markets.map((m) => ({
         id: m.id,
         externalId: m.externalId,
@@ -213,21 +213,22 @@ export class EventsService {
         totalLiquidity: m.totalLiquidity,
         ticker: m.ticker,
         conditionId: m.conditionId,
-        contracts: m.contracts.map((c) => ({
-          id: c.id,
-          externalId: c.externalId,
-          platform: c.platform,
-          name: c.name,
-          outcome: c.outcome,
-          currentPrice: c.currentPrice,
-          bidPrice: c.bidPrice,
-          askPrice: c.askPrice,
-          volume: c.volume,
-          liquidity: c.liquidity,
-          tokenId: c.tokenId,
-          clobTokenId: c.clobTokenId,
-          isWinner: c.isWinner,
-        })),
+        // Polymarket outcome data
+        outcomes: m.outcomes,
+        outcomePrices: m.outcomePrices,
+        clobTokenIds: m.clobTokenIds,
+        // Kalshi outcome data
+        yesBid: m.yesBid,
+        yesAsk: m.yesAsk,
+        noBid: m.noBid,
+        noAsk: m.noAsk,
+        yesSubTitle: m.yesSubTitle,
+        noSubTitle: m.noSubTitle,
+        // Common
+        lastPrice: m.lastPrice,
+        bestBid: m.bestBid,
+        bestAsk: m.bestAsk,
+        result: m.result,
       })),
     };
   }
@@ -235,7 +236,10 @@ export class EventsService {
   /**
    * Get event by external ID and platform
    */
-  async findByExternalId(platform: 'polymarket' | 'kalshi', externalId: string) {
+  async findByExternalId(
+    platform: 'polymarket' | 'kalshi',
+    externalId: string
+  ) {
     const event = await this.db.query.events.findFirst({
       where: and(
         eq(schema.events.platform, platform),
@@ -243,12 +247,8 @@ export class EventsService {
       ),
       with: {
         series: true,
-        marketGroup: true,
-        markets: {
-          with: {
-            contracts: true,
-          },
-        },
+        eventGroup: true,
+        markets: true,
       },
     });
 
@@ -262,18 +262,14 @@ export class EventsService {
   }
 
   /**
-   * Get events by market group ID
+   * Get events by event group ID
    */
-  async findByMarketGroup(marketGroupId: string) {
+  async findByEventGroup(eventGroupId: string) {
     const events = await this.db.query.events.findMany({
-      where: eq(schema.events.marketGroupId, marketGroupId),
+      where: eq(schema.events.eventGroupId, eventGroupId),
       with: {
         series: true,
-        markets: {
-          with: {
-            contracts: true,
-          },
-        },
+        markets: true,
       },
     });
 
@@ -282,16 +278,15 @@ export class EventsService {
 
   /**
    * Format event response with all nested data
+   * NOTE: Using market-level outcome data instead of contracts
    */
-  private formatEventResponse(event: typeof schema.events.$inferSelect & {
-    series?: typeof schema.series.$inferSelect | null;
-    marketGroup?: typeof schema.marketGroups.$inferSelect | null;
-    markets: Array<
-      typeof schema.markets.$inferSelect & {
-        contracts: Array<typeof schema.contracts.$inferSelect>;
-      }
-    >;
-  }) {
+  private formatEventResponse(
+    event: typeof schema.events.$inferSelect & {
+      series?: typeof schema.series.$inferSelect | null;
+      eventGroup?: typeof schema.eventGroups.$inferSelect | null;
+      markets: Array<typeof schema.markets.$inferSelect>;
+    }
+  ) {
     const totalVolume = event.markets.reduce(
       (sum, m) => sum + parseFloat(m.totalVolume || '0'),
       0
@@ -319,7 +314,6 @@ export class EventsService {
       createdAt: event.createdAt,
       updatedAt: event.updatedAt,
       marketCount: event.markets.length,
-      contractCount: event.markets.reduce((sum, m) => sum + m.contracts.length, 0),
       totalVolume: totalVolume.toFixed(2),
       totalLiquidity: totalLiquidity.toFixed(2),
       series: event.series
@@ -329,11 +323,11 @@ export class EventsService {
             name: event.series.name,
           }
         : null,
-      marketGroup: event.marketGroup
+      eventGroup: event.eventGroup
         ? {
-            id: event.marketGroup.id,
-            name: event.marketGroup.name,
-            slug: event.marketGroup.slug,
+            id: event.eventGroup.id,
+            name: event.eventGroup.name,
+            slug: event.eventGroup.slug,
           }
         : null,
       markets: event.markets.map((m) => ({
@@ -344,15 +338,22 @@ export class EventsService {
         status: m.status,
         totalVolume: m.totalVolume,
         totalLiquidity: m.totalLiquidity,
-        contracts: m.contracts.map((c) => ({
-          id: c.id,
-          name: c.name,
-          outcome: c.outcome,
-          currentPrice: c.currentPrice,
-          bidPrice: c.bidPrice,
-          askPrice: c.askPrice,
-          isWinner: c.isWinner,
-        })),
+        // Polymarket outcome data
+        outcomes: m.outcomes,
+        outcomePrices: m.outcomePrices,
+        clobTokenIds: m.clobTokenIds,
+        // Kalshi outcome data
+        yesBid: m.yesBid,
+        yesAsk: m.yesAsk,
+        noBid: m.noBid,
+        noAsk: m.noAsk,
+        yesSubTitle: m.yesSubTitle,
+        noSubTitle: m.noSubTitle,
+        // Common
+        lastPrice: m.lastPrice,
+        bestBid: m.bestBid,
+        bestAsk: m.bestAsk,
+        result: m.result,
       })),
     };
   }

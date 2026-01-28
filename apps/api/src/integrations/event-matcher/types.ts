@@ -8,8 +8,8 @@ export interface EventForMatching {
   description: string | null;
   category: string | null;
   endDate: Date | null;
-  marketGroupId: string | null;
-  outcomes: string[]; // Extracted from contracts
+  eventGroupId: string | null;
+  outcomes: string[]; // Extracted from market-level outcome data
 }
 
 /**
@@ -43,7 +43,7 @@ export interface EventMatchCandidate {
  */
 export interface MatchResult {
   matched: boolean;
-  marketGroupId: string | null;
+  eventGroupId: string | null;
   confidence: number;
   action: 'created_group' | 'added_to_group' | 'no_match';
 }

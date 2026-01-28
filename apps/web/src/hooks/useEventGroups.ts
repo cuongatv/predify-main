@@ -11,8 +11,8 @@ export interface PlatformBreakdown {
   marketCount?: number;
 }
 
-// MarketGroup in list response
-export interface MarketGroupListItem {
+// EventGroup in list response
+export interface EventGroupListItem {
   id: string;
   name: string;
   description: string | null;
@@ -31,8 +31,34 @@ export interface MarketGroupListItem {
   platforms: PlatformBreakdown[];
 }
 
-// Event within MarketGroup detail
-export interface MarketGroupEvent {
+// Market within EventGroup detail (outcomes stored directly on market)
+export interface EventGroupMarket {
+  id: string;
+  externalId: string;
+  name: string;
+  question: string | null;
+  status: 'active' | 'closed' | 'resolved';
+  totalVolume: string | null;
+  totalLiquidity: string | null;
+  // Polymarket outcome data
+  outcomes: string[] | null;
+  outcomePrices: number[] | null;
+  clobTokenIds: string[] | null;
+  // Kalshi outcome data
+  yesBid: string | null;
+  yesAsk: string | null;
+  noBid: string | null;
+  noAsk: string | null;
+  yesSubTitle: string | null;
+  noSubTitle: string | null;
+  // Common
+  lastPrice: string | null;
+  bestBid: string | null;
+  bestAsk: string | null;
+}
+
+// Event within EventGroup detail
+export interface EventGroupEvent {
   id: string;
   externalId: string;
   platform: 'polymarket' | 'kalshi';
@@ -44,41 +70,23 @@ export interface MarketGroupEvent {
   slug: string | null;
   eventTicker: string | null;
   series: SeriesInfo | null;
-  markets: Array<{
-    id: string;
-    externalId: string;
-    name: string;
-    question: string | null;
-    status: 'active' | 'closed' | 'resolved';
-    totalVolume: string | null;
-    totalLiquidity: string | null;
-    contracts: Array<{
-      id: string;
-      externalId: string;
-      name: string;
-      outcome: string | null;
-      currentPrice: string | null;
-      bidPrice: string | null;
-      askPrice: string | null;
-      isWinner: boolean | null;
-    }>;
-  }>;
+  markets: EventGroupMarket[];
 }
 
 // Outcome comparison for cross-platform view
 export interface OutcomeComparison {
   outcome: string;
-  contracts: Array<{
+  prices: Array<{
     platform: string;
-    contractId: string;
-    currentPrice: string | null;
-    bidPrice: string | null;
-    askPrice: string | null;
+    marketId: string;
+    price: number | null;
+    bidPrice?: number | null;
+    askPrice?: number | null;
   }>;
 }
 
-// Full MarketGroup detail
-export interface MarketGroupDetail {
+// Full EventGroup detail
+export interface EventGroupDetail {
   id: string;
   name: string;
   description: string | null;
@@ -92,17 +100,16 @@ export interface MarketGroupDetail {
   // Aggregated stats
   eventCount: number;
   marketCount: number;
-  contractCount: number;
   totalVolume: string;
   totalLiquidity: string;
   platforms: PlatformBreakdown[];
   outcomeComparison: OutcomeComparison[];
-  events: MarketGroupEvent[];
+  events: EventGroupEvent[];
 }
 
 // List response
-export interface ListMarketGroupsResponse {
-  data: MarketGroupListItem[];
+export interface ListEventGroupsResponse {
+  data: EventGroupListItem[];
   pagination: {
     total: number;
     limit: number;
@@ -111,7 +118,7 @@ export interface ListMarketGroupsResponse {
   };
 }
 
-export interface UseMarketGroupsOptions {
+export interface UseEventGroupsOptions {
   limit?: number;
   offset?: number;
   category?: string;
@@ -123,9 +130,9 @@ export interface UseMarketGroupsOptions {
 }
 
 /**
- * Hook to fetch paginated list of market groups
+ * Hook to fetch paginated list of event groups
  */
-export function useMarketGroups(options: UseMarketGroupsOptions = {}) {
+export function useEventGroups(options: UseEventGroupsOptions = {}) {
   const {
     limit = 20,
     offset = 0,
@@ -161,20 +168,36 @@ export function useMarketGroups(options: UseMarketGroupsOptions = {}) {
   }
 
   return useQuery({
-    queryKey: ['market-groups', params],
-    queryFn: () => api.get<ListMarketGroupsResponse>('/market-groups', params),
+    queryKey: ['event-groups', params],
+    queryFn: () => api.get<ListEventGroupsResponse>('/event-groups', params),
     staleTime: 30 * 1000,
   });
 }
 
 /**
- * Hook to fetch single market group with full details
+ * Hook to fetch single event group with full details
  */
-export function useMarketGroup(id: string | undefined) {
-  return useQuery<MarketGroupDetail, ApiError>({
-    queryKey: ['market-group', id],
-    queryFn: () => api.get<MarketGroupDetail>(`/market-groups/${id}`),
+export function useEventGroup(id: string | undefined) {
+  return useQuery<EventGroupDetail, ApiError>({
+    queryKey: ['event-group', id],
+    queryFn: () => api.get<EventGroupDetail>(`/event-groups/${id}`),
     enabled: !!id,
     staleTime: 30 * 1000,
   });
 }
+
+// Legacy exports for backward compatibility
+/** @deprecated Use EventGroupListItem instead */
+export type MarketGroupListItem = EventGroupListItem;
+/** @deprecated Use EventGroupEvent instead */
+export type MarketGroupEvent = EventGroupEvent;
+/** @deprecated Use EventGroupDetail instead */
+export type MarketGroupDetail = EventGroupDetail;
+/** @deprecated Use ListEventGroupsResponse instead */
+export type ListMarketGroupsResponse = ListEventGroupsResponse;
+/** @deprecated Use UseEventGroupsOptions instead */
+export type UseMarketGroupsOptions = UseEventGroupsOptions;
+/** @deprecated Use useEventGroups instead */
+export const useMarketGroups = useEventGroups;
+/** @deprecated Use useEventGroup instead */
+export const useMarketGroup = useEventGroup;

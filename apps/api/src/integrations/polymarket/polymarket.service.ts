@@ -1,38 +1,29 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
-import { ConfigService } from '@nestjs/config';
-import { firstValueFrom } from 'rxjs';
-import { AxiosError } from 'axios';
 import { Polymarket } from '@predify/types';
-import {
-  TransformedEvent,
-  TransformedMarket,
-  TransformedContract,
-} from '../types';
+import { TransformedEvent, TransformedMarket } from '../types';
+import { PolymarketApiService } from './polymarket-api.service';
 
 // ============================================================================
 // Service Implementation
 // ============================================================================
 
 /**
- * Service for integrating with Polymarket API
- * Implements Event → Market → Contract hierarchy
+ * Service for transforming Polymarket data to unified DB model
+ * Implements Event → Market hierarchy with outcome data stored on markets
+ *
+ * IMPORTANT: Uses PolymarketApiService for all raw API calls
+ * This service only handles transformation logic
  */
 @Injectable()
 export class PolymarketService {
   private readonly logger = new Logger(PolymarketService.name);
-  private readonly baseUrl: string;
-  private readonly cacheMap = new Map<string, { data: unknown; expiry: number }>();
+  private readonly cacheMap = new Map<
+    string,
+    { data: unknown; expiry: number }
+  >();
   private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
-  constructor(
-    private readonly httpService: HttpService,
-    private readonly configService: ConfigService
-  ) {
-    this.baseUrl =
-      this.configService.get<string>('POLYMARKET_API_URL') ||
-      'https://gamma-api.polymarket.com';
-  }
+  constructor(private readonly polymarketApiService: PolymarketApiService) {}
 
   // ==========================================================================
   // Event Methods (Primary Entry Point)
@@ -55,20 +46,14 @@ export class PolymarketService {
         return cached;
       }
 
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.baseUrl}/events`, {
-          params: {
-            limit,
-            offset,
-            closed: false, // Only active events
-            order: 'id',
-            ascending: false, // Newest first
-          },
-          timeout: 15000,
-        })
-      );
+      const events = await this.polymarketApiService.listEvents({
+        limit,
+        offset,
+        closed: false, // Only active events
+        order: 'id',
+        ascending: false, // Newest first
+      });
 
-      const events = response.data as Polymarket.Event[];
       const transformed = events
         .map((event) => this.transformEvent(event))
         .filter((event): event is TransformedEvent => event !== null);
@@ -98,13 +83,7 @@ export class PolymarketService {
         return cached;
       }
 
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.baseUrl}/events/slug/${slug}`, {
-          timeout: 10000,
-        })
-      );
-
-      const event = response.data as Polymarket.Event;
+      const event = await this.polymarketApiService.getEventBySlug(slug);
       const transformed = this.transformEvent(event);
 
       if (transformed) {
@@ -132,20 +111,16 @@ export class PolymarketService {
         return cached;
       }
 
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.baseUrl}/events/${eventId}`, {
-          timeout: 10000,
-        })
-      );
-
-      const event = response.data as Polymarket.Event;
+      const event = await this.polymarketApiService.getEventById(eventId);
       const transformed = this.transformEvent(event);
 
       if (transformed) {
         this.setCache(cacheKey, transformed);
       }
 
-      this.logger.log(`Successfully fetched event ID ${eventId} from Polymarket`);
+      this.logger.log(
+        `Successfully fetched event ID ${eventId} from Polymarket`
+      );
       return transformed;
     } catch (error) {
       return this.handleError(error, 'fetchEventById', null);
@@ -173,18 +148,11 @@ export class PolymarketService {
         return cached;
       }
 
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.baseUrl}/markets`, {
-          params: {
-            limit,
-            offset,
-            active: true,
-          },
-          timeout: 10000,
-        })
-      );
+      const markets = await this.polymarketApiService.listMarkets({
+        limit,
+        offset,
+      });
 
-      const markets = response.data as Polymarket.Market[];
       const transformed = markets
         .map((market) => this.transformMarket(market))
         .filter((market): market is TransformedMarket => market !== null);
@@ -201,7 +169,7 @@ export class PolymarketService {
   }
 
   /**
-   * Fetch a specific market by condition ID or slug
+   * Fetch a specific market by slug
    */
   async fetchMarketBySlug(slug: string): Promise<TransformedMarket | null> {
     try {
@@ -214,13 +182,7 @@ export class PolymarketService {
         return cached;
       }
 
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.baseUrl}/markets/slug/${slug}`, {
-          timeout: 10000,
-        })
-      );
-
-      const market = response.data as Polymarket.Market;
+      const market = await this.polymarketApiService.getMarketBySlug(slug);
       const transformed = this.transformMarket(market);
 
       if (transformed) {
@@ -248,20 +210,16 @@ export class PolymarketService {
         return cached;
       }
 
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.baseUrl}/markets/${externalId}`, {
-          timeout: 10000,
-        })
-      );
-
-      const market = response.data as Polymarket.Market;
+      const market = await this.polymarketApiService.getMarketById(externalId);
       const transformed = this.transformMarket(market);
 
       if (transformed) {
         this.setCache(cacheKey, transformed);
       }
 
-      this.logger.log(`Successfully fetched market ${externalId} from Polymarket`);
+      this.logger.log(
+        `Successfully fetched market ${externalId} from Polymarket`
+      );
       return transformed;
     } catch (error) {
       return this.handleError(error, 'fetchMarketById', null);
@@ -339,18 +297,18 @@ export class PolymarketService {
 
   /**
    * Transform Polymarket Market to TransformedMarket
+   * NOTE: Outcome data stored directly on market, not as contracts
    */
   private transformMarket(market: Polymarket.Market): TransformedMarket | null {
     // Get external ID - prefer conditionId for markets
     const externalId = market.conditionId || market.id || market.slug;
 
     if (!externalId) {
-      this.logger.warn(`Skipping market without external ID: ${market.question}`);
+      this.logger.warn(
+        `Skipping market without external ID: ${market.question}`
+      );
       return null;
     }
-
-    // Transform contracts
-    const contracts = this.transformContracts(market, externalId);
 
     // Determine market status
     let status: 'active' | 'closed' | 'resolved' = 'active';
@@ -363,11 +321,18 @@ export class PolymarketService {
     }
 
     // Parse dates (new types use Date objects)
-    const closeTime: Date | null = market.endDate ? new Date(market.endDate) : null;
-    const openTime: Date | null = market.startDate ? new Date(market.startDate) : null;
+    const closeTime: Date | null = market.endDate
+      ? new Date(market.endDate)
+      : null;
+    const openTime: Date | null = market.startDate
+      ? new Date(market.startDate)
+      : null;
 
-    // Parse JSON string fields
+    // Parse JSON string fields for outcome data
     const outcomes = this.parseJsonArray<string>(market.outcomes);
+    const outcomePricesStr = this.parseJsonArray<string>(market.outcomePrices);
+    const outcomePrices = outcomePricesStr.map((p) => parseFloat(p) || 0);
+    const clobTokenIds = this.parseJsonArray<string>(market.clobTokenIds);
 
     return {
       externalId,
@@ -384,25 +349,39 @@ export class PolymarketService {
       // Polymarket-specific
       conditionId: market.conditionId || null,
       marketSlug: market.slug || null,
+      // Polymarket outcome data (stored directly on market)
+      outcomes: outcomes.length > 0 ? outcomes : null,
+      outcomePrices: outcomePrices.length > 0 ? outcomePrices : null,
+      clobTokenIds: clobTokenIds.length > 0 ? clobTokenIds : null,
       // Kalshi-specific (null for Polymarket)
       ticker: null,
       marketType: market.marketType || null,
+      yesBid: null,
+      yesAsk: null,
+      noBid: null,
+      noAsk: null,
+      yesSubTitle: null,
+      noSubTitle: null,
+      // Common price data
+      lastPrice: market.lastTradePrice || null,
+      bestBid: market.bestBid || null,
+      bestAsk: market.bestAsk || null,
       // Aggregated data
-      totalVolume: market.volume || '0',
-      totalLiquidity: market.liquidity || '0',
+      totalVolume: String(market.volumeNum || market.volume || '0'),
+      totalLiquidity: String(market.liquidityNum || market.liquidity || '0'),
       tags: [],
       metadata: {
-        outcomes,
         category: market.category,
       },
-      contracts,
     };
   }
 
   /**
    * Parse JSON string to array (handles Polymarket's JSON-encoded arrays)
    */
-  private parseJsonArray<T>(jsonString: string | undefined | null): T[] {
+  private parseJsonArray<T>(
+    jsonString: string | undefined | null
+  ): T[] {
     if (!jsonString) return [];
     try {
       const parsed = JSON.parse(jsonString);
@@ -410,45 +389,6 @@ export class PolymarketService {
     } catch {
       return [];
     }
-  }
-
-  /**
-   * Transform Polymarket outcomes to contracts
-   */
-  private transformContracts(
-    market: Polymarket.Market,
-    marketExternalId: string
-  ): TransformedContract[] {
-    const contracts: TransformedContract[] = [];
-
-    // Parse JSON string fields
-    const outcomes = this.parseJsonArray<string>(market.outcomes);
-    const outcomePrices = this.parseJsonArray<string>(market.outcomePrices);
-    const clobTokenIds = this.parseJsonArray<string>(market.clobTokenIds);
-
-    // Create contracts from outcomes and prices
-    if (outcomes.length > 0) {
-      for (let i = 0; i < outcomes.length; i++) {
-        const tokenId = clobTokenIds[i] || `${marketExternalId}_${i}`;
-        contracts.push({
-          externalId: tokenId,
-          platform: 'polymarket',
-          name: `${market.question} - ${outcomes[i]}`,
-          outcome: outcomes[i],
-          currentPrice: outcomePrices[i] || '0',
-          bidPrice: null, // Polymarket doesn't have order book bid/ask
-          askPrice: null,
-          volume: market.volume || '0',
-          liquidity: market.liquidity || '0',
-          tokenId: null,
-          clobTokenId: clobTokenIds[i] || null,
-          isWinner: null,
-          metadata: {},
-        });
-      }
-    }
-
-    return contracts;
   }
 
   // ==========================================================================
@@ -495,30 +435,8 @@ export class PolymarketService {
    * Handle API errors with proper logging
    */
   private handleError<T>(error: unknown, method: string, defaultValue: T): T {
-    if (error instanceof AxiosError) {
-      if (error.response) {
-        const status = error.response.status;
-        const message =
-          (error.response.data as { message?: string })?.message || error.message;
-
-        if (status === 429) {
-          this.logger.warn(`Rate limited by Polymarket API in ${method}`);
-        } else if (status === 404) {
-          this.logger.warn(`Resource not found in ${method}: ${message}`);
-        } else if (status >= 500) {
-          this.logger.error(
-            `Polymarket API server error in ${method}: ${status} - ${message}`
-          );
-        } else {
-          this.logger.error(
-            `Polymarket API error in ${method}: ${status} - ${message}`
-          );
-        }
-      } else if (error.request) {
-        this.logger.error(`Network error in ${method}: ${error.message}`);
-      } else {
-        this.logger.error(`Error in ${method}: ${error.message}`);
-      }
+    if (error instanceof Error) {
+      this.logger.error(`Error in ${method}: ${error.message}`);
     } else {
       this.logger.error(`Unexpected error in ${method}:`, error);
     }

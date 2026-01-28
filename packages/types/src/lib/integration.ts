@@ -4,7 +4,8 @@ import type { Platform, MarketStatus } from './market.js';
  * Types for external platform data transformation
  * Used by integration services (Polymarket, Kalshi) to transform API responses
  *
- * Hierarchy: TransformedEvent → TransformedMarket → TransformedContract
+ * Hierarchy: TransformedEvent → TransformedMarket
+ * NOTE: Outcomes are stored directly on markets, not as separate contracts
  */
 
 // ============================================================================
@@ -47,6 +48,8 @@ export interface TransformedEvent {
  *
  * Polymarket: Market within an Event
  * Kalshi: Market within an Event
+ *
+ * NOTE: Outcome data is stored directly on the market, not as separate contracts
  */
 export interface TransformedMarket {
   externalId: string;
@@ -63,43 +66,28 @@ export interface TransformedMarket {
   // Polymarket-specific
   conditionId: string | null;
   marketSlug: string | null;
+  // Polymarket outcome data (stored directly, not as contracts)
+  outcomes: string[] | null; // Array of outcome labels: ["Yes", "No"] or ["Trump", "Harris", ...]
+  outcomePrices: number[] | null; // Array of prices: [0.45, 0.55]
+  clobTokenIds: string[] | null; // Array of token IDs for trading
   // Kalshi-specific
   ticker: string | null;
   marketType: string | null;
+  // Kalshi outcome data (binary yes/no)
+  yesBid: number | null;
+  yesAsk: number | null;
+  noBid: number | null;
+  noAsk: number | null;
+  yesSubTitle: string | null;
+  noSubTitle: string | null;
+  // Common price data
+  lastPrice: number | null;
+  bestBid: number | null;
+  bestAsk: number | null;
   // Aggregated data
   totalVolume: string;
   totalLiquidity: string;
   tags: string[];
-  metadata: Record<string, unknown>;
-  contracts: TransformedContract[];
-}
-
-// ============================================================================
-// Contract Types
-// ============================================================================
-
-/**
- * Transformed contract data from external platforms
- *
- * Polymarket: Token/Outcome within a Market
- * Kalshi: Yes/No outcome within a Market
- */
-export interface TransformedContract {
-  externalId: string;
-  platform: Platform;
-  name: string;
-  outcome: string;
-  currentPrice: string;
-  // Kalshi bid/ask prices
-  bidPrice: string | null;
-  askPrice: string | null;
-  volume: string;
-  liquidity: string;
-  // Polymarket-specific
-  tokenId: string | null;
-  clobTokenId: string | null;
-  // Resolution
-  isWinner: boolean | null;
   metadata: Record<string, unknown>;
 }
 
@@ -144,18 +132,15 @@ export interface SyncResult {
   polymarket: {
     events: number;
     markets: number;
-    contracts: number;
   };
   kalshi: {
     series: number;
     events: number;
     markets: number;
-    contracts: number;
   };
   total: {
     events: number;
     markets: number;
-    contracts: number;
   };
 }
 
@@ -184,8 +169,28 @@ export interface PlatformSyncStatus {
 }
 
 // ============================================================================
-// Legacy Types (for backward compatibility during migration)
+// Legacy Types (DEPRECATED - kept for backward compatibility during migration)
 // ============================================================================
+
+/**
+ * @deprecated Use TransformedMarket with outcome fields instead
+ * Contract type for backward compatibility only
+ */
+export interface TransformedContract {
+  externalId: string;
+  platform: Platform;
+  name: string;
+  outcome: string;
+  currentPrice: string;
+  bidPrice: string | null;
+  askPrice: string | null;
+  volume: string;
+  liquidity: string;
+  tokenId: string | null;
+  clobTokenId: string | null;
+  isWinner: boolean | null;
+  metadata: Record<string, unknown>;
+}
 
 /**
  * @deprecated Use TransformedEvent with markets array instead

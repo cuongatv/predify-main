@@ -4,24 +4,24 @@ import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { formatVolume, formatDate } from '@/utils/format';
-import type { MarketGroupListItem } from '@/hooks/useMarketGroups';
+import type { EventGroupListItem } from '@/hooks/useEventGroups';
 
-interface MarketGroupCardProps {
-  marketGroup: MarketGroupListItem;
+interface EventGroupCardProps {
+  eventGroup: EventGroupListItem;
 }
 
-export function MarketGroupCard({ marketGroup }: MarketGroupCardProps) {
-  const platforms = marketGroup.platforms.map((p) => p.platform);
+export function EventGroupCard({ eventGroup }: EventGroupCardProps) {
+  const platforms = eventGroup.platforms.map((p) => p.platform);
   const hasBothPlatforms = platforms.includes('polymarket') && platforms.includes('kalshi');
 
   return (
-    <Link href={`/markets/${marketGroup.id}`} className="block">
+    <Link href={`/markets/${eventGroup.id}`} className="block">
       <Card className="border border-border hover:border-primary/50 active:border-primary/70 transition-colors min-h-[100px]">
         <CardContent className="p-4 md:p-5">
           {/* Header with title and platform badges */}
           <div className="flex items-start justify-between gap-3 mb-3 md:mb-4">
             <h3 className="font-medium text-foreground line-clamp-2 flex-1 text-base md:text-sm leading-snug">
-              {marketGroup.name}
+              {eventGroup.name}
             </h3>
             <div className="flex gap-1 shrink-0">
               {hasBothPlatforms ? (
@@ -32,7 +32,7 @@ export function MarketGroupCard({ marketGroup }: MarketGroupCardProps) {
                   Cross-Platform
                 </Badge>
               ) : (
-                marketGroup.platforms.map((p) => (
+                eventGroup.platforms.map((p) => (
                   <Badge
                     key={p.platform}
                     variant="secondary"
@@ -55,31 +55,31 @@ export function MarketGroupCard({ marketGroup }: MarketGroupCardProps) {
               <div>
                 <span className="text-muted-foreground">Vol: </span>
                 <span className="font-medium text-foreground">
-                  {formatVolume(marketGroup.totalVolume)}
+                  {formatVolume(eventGroup.totalVolume)}
                 </span>
               </div>
-              {marketGroup.endDate && (
+              {eventGroup.endDate && (
                 <div>
                   <span className="text-muted-foreground">Ends: </span>
                   <span className="font-medium text-foreground">
-                    {formatDate(marketGroup.endDate, 'short')}
+                    {formatDate(eventGroup.endDate, 'short')}
                   </span>
                 </div>
               )}
               <div>
                 <span className="text-muted-foreground">Markets: </span>
                 <span className="font-medium text-foreground">
-                  {marketGroup.marketCount}
+                  {eventGroup.marketCount}
                 </span>
               </div>
             </div>
 
-            {marketGroup.category && (
+            {eventGroup.category && (
               <Badge
                 variant="outline"
                 className="text-xs shrink-0 h-6 md:h-5 px-2"
               >
-                {marketGroup.category}
+                {eventGroup.category}
               </Badge>
             )}
           </div>
@@ -88,3 +88,7 @@ export function MarketGroupCard({ marketGroup }: MarketGroupCardProps) {
     </Link>
   );
 }
+
+// Legacy export for backward compatibility
+/** @deprecated Use EventGroupCard instead */
+export const MarketGroupCard = EventGroupCard;

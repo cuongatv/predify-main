@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useMarketGroups } from '@/hooks/useMarketGroups';
+import { useEventGroups } from '@/hooks/useEventGroups';
 import { useMarketStats } from '@/hooks/useMarkets';
 import { useFilterStore } from '@/stores/filter-store';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -10,7 +10,7 @@ import {
   MarketFilters,
   Pagination,
 } from '@/components/markets';
-import { MarketGroupList } from '@/components/markets/MarketGroupList';
+import { EventGroupList } from '@/components/markets/EventGroupList';
 
 const ITEMS_PER_PAGE = 20;
 
@@ -21,11 +21,11 @@ export function MarketsContent() {
   const offset = (page - 1) * ITEMS_PER_PAGE;
 
   const {
-    data: marketGroupsData,
-    isLoading: isMarketGroupsLoading,
-    error: marketGroupsError,
-    refetch: refetchMarketGroups,
-  } = useMarketGroups({
+    data: eventGroupsData,
+    isLoading: isEventGroupsLoading,
+    error: eventGroupsError,
+    refetch: refetchEventGroups,
+  } = useEventGroups({
     limit: ITEMS_PER_PAGE,
     offset,
     platform,
@@ -37,8 +37,8 @@ export function MarketsContent() {
 
   const { data: statsData, isLoading: isStatsLoading } = useMarketStats();
 
-  const totalPages = marketGroupsData
-    ? Math.ceil(marketGroupsData.pagination.total / ITEMS_PER_PAGE)
+  const totalPages = eventGroupsData
+    ? Math.ceil(eventGroupsData.pagination.total / ITEMS_PER_PAGE)
     : 0;
 
   const handlePageChange = (newPage: number) => {
@@ -110,23 +110,23 @@ export function MarketsContent() {
           {/* Filters */}
           <MarketFilters className="mb-4 md:mb-5 lg:mb-6" />
 
-          {/* Market Groups List with Error State */}
-          {marketGroupsError ? (
+          {/* Event Groups List with Error State */}
+          {eventGroupsError ? (
             <ErrorState
               title="Failed to load markets"
               message="We couldn't load the markets data. Please check your connection and try again."
-              onRetry={() => refetchMarketGroups()}
+              onRetry={() => refetchEventGroups()}
               className="py-8 md:py-12"
             />
           ) : (
             <>
-              <MarketGroupList
-                marketGroups={marketGroupsData?.data ?? []}
-                isLoading={isMarketGroupsLoading}
+              <EventGroupList
+                eventGroups={eventGroupsData?.data ?? []}
+                isLoading={isEventGroupsLoading}
               />
 
               {/* Pagination */}
-              {marketGroupsData && totalPages > 1 && (
+              {eventGroupsData && totalPages > 1 && (
                 <Pagination
                   currentPage={page}
                   totalPages={totalPages}
@@ -136,11 +136,11 @@ export function MarketsContent() {
               )}
 
               {/* Results count */}
-              {marketGroupsData && marketGroupsData.pagination.total > 0 && (
+              {eventGroupsData && eventGroupsData.pagination.total > 0 && (
                 <p className="text-xs md:text-sm text-muted-foreground text-center mt-3 md:mt-4">
                   Showing {offset + 1}-
-                  {Math.min(offset + ITEMS_PER_PAGE, marketGroupsData.pagination.total)}{' '}
-                  of {marketGroupsData.pagination.total.toLocaleString()} markets
+                  {Math.min(offset + ITEMS_PER_PAGE, eventGroupsData.pagination.total)}{' '}
+                  of {eventGroupsData.pagination.total.toLocaleString()} markets
                 </p>
               )}
             </>

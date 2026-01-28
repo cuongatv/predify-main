@@ -4,7 +4,11 @@ export { MarketFilters } from './MarketFilters';
 export { MarketTable } from './MarketTable';
 export { MarketCard } from './MarketCard';
 export { MarketList } from './MarketList';
-export { MarketGroupTable } from './MarketGroupTable';
-export { MarketGroupCard } from './MarketGroupCard';
-export { MarketGroupList } from './MarketGroupList';
+export { EventGroupTable } from './EventGroupTable';
+export { EventGroupCard } from './EventGroupCard';
+export { EventGroupList } from './EventGroupList';
+// Legacy exports for backward compatibility
+export { MarketGroupTable } from './EventGroupTable';
+export { MarketGroupCard } from './EventGroupCard';
+export { MarketGroupList } from './EventGroupList';
 export { Pagination, LoadMore } from './Pagination';

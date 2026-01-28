@@ -9,10 +9,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { formatVolume, formatDate } from '@/utils/format';
 import { useFilterStore, type SortBy, type SortOrder } from '@/stores/filter-store';
 import { cn } from '@/lib/utils';
-import type { MarketGroupListItem } from '@/hooks/useMarketGroups';
+import type { EventGroupListItem } from '@/hooks/useEventGroups';
 
-interface MarketGroupTableProps {
-  marketGroups: MarketGroupListItem[];
+interface EventGroupTableProps {
+  eventGroups: EventGroupListItem[];
   isLoading?: boolean;
 }
 
@@ -60,7 +60,7 @@ function SortButton({
   );
 }
 
-function PlatformBadges({ platforms }: { platforms: MarketGroupListItem['platforms'] }) {
+function PlatformBadges({ platforms }: { platforms: EventGroupListItem['platforms'] }) {
   const platformNames = platforms.map((p) => p.platform);
   const hasBothPlatforms =
     platformNames.includes('polymarket') && platformNames.includes('kalshi');
@@ -95,10 +95,10 @@ function PlatformBadges({ platforms }: { platforms: MarketGroupListItem['platfor
   );
 }
 
-export function MarketGroupTable({
-  marketGroups,
+export function EventGroupTable({
+  eventGroups,
   isLoading = false,
-}: MarketGroupTableProps) {
+}: EventGroupTableProps) {
   const { sortBy, sortOrder, setSortBy, setSortOrder } = useFilterStore();
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -145,7 +145,7 @@ export function MarketGroupTable({
     );
   }
 
-  if (marketGroups.length === 0) {
+  if (eventGroups.length === 0) {
     return (
       <div className="rounded-lg border border-border p-8 text-center">
         <p className="text-muted-foreground">No markets found</p>
@@ -177,7 +177,7 @@ export function MarketGroupTable({
 
       {/* Body */}
       <div className="divide-y divide-border">
-        {marketGroups.map((group) => {
+        {eventGroups.map((group) => {
           const isExpanded = expandedId === group.id;
 
           return (
@@ -282,3 +282,7 @@ export function MarketGroupTable({
     </div>
   );
 }
+
+// Legacy export for backward compatibility
+/** @deprecated Use EventGroupTable instead */
+export const MarketGroupTable = EventGroupTable;

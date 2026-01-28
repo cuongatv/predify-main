@@ -173,11 +173,11 @@ export interface ListMarketsParams {
   offset?: number;
   order?: string; // Comma-separated list of fields to order by
   ascending?: boolean;
-  id: number[];
-  slug: string[];
-  clob_token_ids: string[];
-  condition_ids: string[];
-  market_maker_address: string[];
+  id?: number[];
+  slug?: string[];
+  clob_token_ids?: string[];
+  condition_ids?: string[];
+  market_maker_address?: string[];
   liquidity_num_min?: number;
   liquidity_num_max?: number;
   volume_num_min?: number;
@@ -203,11 +203,11 @@ export interface ListEventsParams {
   offset?: number;
   order?: string; // Comma-separated list of fields to order by
   ascending?: boolean;
-  id: number[];
+  id?: number[];
   tag_id?: number;
   exclude_tag_id?: number;
-  slug: string[];
-  tag_slug: string;
+  slug?: string[];
+  tag_slug?: string;
   related_tags?: boolean;
   active?: boolean;
   archived?: boolean;

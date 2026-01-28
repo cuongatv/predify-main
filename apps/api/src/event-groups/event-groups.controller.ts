@@ -1,14 +1,23 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam } from '@nestjs/swagger';
-import { MarketGroupsService, ListMarketGroupsInput } from './market-groups.service';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiQuery,
+  ApiParam,
+} from '@nestjs/swagger';
+import {
+  EventGroupsService,
+  ListEventGroupsInput,
+} from './event-groups.service';
 
-@ApiTags('market-groups')
-@Controller('market-groups')
-export class MarketGroupsController {
-  constructor(private readonly marketGroupsService: MarketGroupsService) {}
+@ApiTags('event-groups')
+@Controller('event-groups')
+export class EventGroupsController {
+  constructor(private readonly eventGroupsService: EventGroupsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List all market groups with pagination' })
+  @ApiOperation({ summary: 'List all event groups with pagination' })
   @ApiQuery({
     name: 'category',
     required: false,
@@ -41,7 +50,7 @@ export class MarketGroupsController {
     enum: ['asc', 'desc'],
     description: 'Sort order',
   })
-  @ApiResponse({ status: 200, description: 'Paginated list of market groups' })
+  @ApiResponse({ status: 200, description: 'Paginated list of event groups' })
   findAll(
     @Query('category') category?: string,
     @Query('limit') limit?: string,
@@ -49,7 +58,7 @@ export class MarketGroupsController {
     @Query('sort') sort?: string,
     @Query('order') order?: 'asc' | 'desc'
   ) {
-    const query: ListMarketGroupsInput = {
+    const query: ListEventGroupsInput = {
       category,
       limit: limit ? parseInt(limit, 10) : 20,
       offset: offset ? parseInt(offset, 10) : 0,
@@ -57,20 +66,21 @@ export class MarketGroupsController {
       order: order || 'desc',
     };
 
-    return this.marketGroupsService.findAll(query);
+    return this.eventGroupsService.findAll(query);
   }
 
   @Get(':id')
   @ApiOperation({
-    summary: 'Get market group detail with all linked events and platform comparison',
+    summary:
+      'Get event group detail with all linked events and platform comparison',
   })
-  @ApiParam({ name: 'id', description: 'MarketGroup UUID' })
+  @ApiParam({ name: 'id', description: 'EventGroup UUID' })
   @ApiResponse({
     status: 200,
-    description: 'Market group with events, contracts, and outcome comparison',
+    description: 'Event group with events, markets, and outcome comparison',
   })
-  @ApiResponse({ status: 404, description: 'Market group not found' })
+  @ApiResponse({ status: 404, description: 'Event group not found' })
   findOne(@Param('id') id: string) {
-    return this.marketGroupsService.findOne(id);
+    return this.eventGroupsService.findOne(id);
   }
 }

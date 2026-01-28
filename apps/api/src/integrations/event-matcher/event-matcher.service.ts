@@ -33,12 +33,13 @@ export class EventMatcherService {
     private readonly configService: ConfigService
   ) {
     // Load config from environment or use defaults
+    // Default threshold updated to 0.9 for stricter matching
     const threshold = this.configService.get<string>('SIMILARITY_THRESHOLD');
     this.config = {
       ...DEFAULT_MATCHING_CONFIG,
       similarityThreshold: threshold
         ? parseFloat(threshold)
-        : DEFAULT_MATCHING_CONFIG.similarityThreshold,
+        : 0.9, // Updated default to 0.9
     };
   }
 
@@ -62,13 +63,13 @@ export class EventMatcherService {
         description: schema.events.description,
         category: schema.events.category,
         endDate: schema.events.endDate,
-        marketGroupId: schema.events.marketGroupId,
+        eventGroupId: schema.events.eventGroupId,
       })
       .from(schema.events)
       .where(
         and(
           ne(schema.events.platform, sourceEvent.platform),
-          isNull(schema.events.marketGroupId)
+          isNull(schema.events.eventGroupId)
         )
       );
 
@@ -84,7 +85,7 @@ export class EventMatcherService {
         description: candidate.description,
         category: candidate.category,
         endDate: candidate.endDate,
-        marketGroupId: candidate.marketGroupId,
+        eventGroupId: candidate.eventGroupId,
         outcomes,
       };
 
@@ -151,9 +152,9 @@ export class EventMatcherService {
   }
 
   /**
-   * Create a new market group and link events to it
+   * Create a new event group and link events to it
    */
-  async createMarketGroup(
+  async createEventGroup(
     eventIds: string[],
     confidence: number,
     isManual = false
@@ -171,9 +172,9 @@ export class EventMatcherService {
       throw new Error(`Event ${eventIds[0]} not found`);
     }
 
-    // Create the market group
+    // Create the event group
     const [group] = await this.db
-      .insert(schema.marketGroups)
+      .insert(schema.eventGroups)
       .values({
         name: firstEvent.name,
         description: firstEvent.description,
@@ -181,7 +182,7 @@ export class EventMatcherService {
         matchConfidence: confidence.toFixed(4),
         isManualMatch: isManual,
       })
-      .returning({ id: schema.marketGroups.id });
+      .returning({ id: schema.eventGroups.id });
 
     // Link all events to the group
     for (const eventId of eventIds) {
@@ -189,20 +190,20 @@ export class EventMatcherService {
     }
 
     this.logger.log(
-      `Created MarketGroup ${group.id} with ${eventIds.length} events (confidence: ${confidence.toFixed(4)})`
+      `Created EventGroup ${group.id} with ${eventIds.length} events (confidence: ${confidence.toFixed(4)})`
     );
 
     return group.id;
   }
 
   /**
-   * Add an event to an existing market group
+   * Add an event to an existing event group
    */
   async addEventToGroup(eventId: string, groupId: string): Promise<void> {
     await this.db
       .update(schema.events)
       .set({
-        marketGroupId: groupId,
+        eventGroupId: groupId,
         updatedAt: new Date(),
       })
       .where(eq(schema.events.id, eventId));
@@ -211,13 +212,13 @@ export class EventMatcherService {
   }
 
   /**
-   * Remove an event from its market group
+   * Remove an event from its event group
    */
   async removeEventFromGroup(eventId: string): Promise<void> {
     await this.db
       .update(schema.events)
       .set({
-        marketGroupId: null,
+        eventGroupId: null,
         updatedAt: new Date(),
       })
       .where(eq(schema.events.id, eventId));
@@ -231,14 +232,19 @@ export class EventMatcherService {
   async processNewEvent(eventId: string): Promise<MatchResult> {
     const event = await this.getEventForMatching(eventId);
     if (!event) {
-      return { matched: false, marketGroupId: null, confidence: 0, action: 'no_match' };
+      return {
+        matched: false,
+        eventGroupId: null,
+        confidence: 0,
+        action: 'no_match',
+      };
     }
 
     // Skip if already in a group
-    if (event.marketGroupId) {
+    if (event.eventGroupId) {
       return {
         matched: true,
-        marketGroupId: event.marketGroupId,
+        eventGroupId: event.eventGroupId,
         confidence: 1.0,
         action: 'no_match',
       };
@@ -256,13 +262,13 @@ export class EventMatcherService {
         description: schema.events.description,
         category: schema.events.category,
         endDate: schema.events.endDate,
-        marketGroupId: schema.events.marketGroupId,
+        eventGroupId: schema.events.eventGroupId,
       })
       .from(schema.events)
       .where(
         and(
           ne(schema.events.platform, event.platform),
-          sql`${schema.events.marketGroupId} IS NOT NULL`
+          sql`${schema.events.eventGroupId} IS NOT NULL`
         )
       );
 
@@ -278,10 +284,10 @@ export class EventMatcherService {
 
       if (similarity.overall >= this.config.similarityThreshold) {
         // Add to existing group
-        await this.addEventToGroup(eventId, groupedEvent.marketGroupId!);
+        await this.addEventToGroup(eventId, groupedEvent.eventGroupId!);
         return {
           matched: true,
-          marketGroupId: groupedEvent.marketGroupId,
+          eventGroupId: groupedEvent.eventGroupId,
           confidence: similarity.overall,
           action: 'added_to_group',
         };
@@ -292,21 +298,26 @@ export class EventMatcherService {
     for (const candidate of candidates) {
       if (candidate.similarity.overall >= this.config.similarityThreshold) {
         // Create new group with both events
-        const groupId = await this.createMarketGroup(
+        const groupId = await this.createEventGroup(
           [eventId, candidate.event.id],
           candidate.similarity.overall,
           false
         );
         return {
           matched: true,
-          marketGroupId: groupId,
+          eventGroupId: groupId,
           confidence: candidate.similarity.overall,
           action: 'created_group',
         };
       }
     }
 
-    return { matched: false, marketGroupId: null, confidence: 0, action: 'no_match' };
+    return {
+      matched: false,
+      eventGroupId: null,
+      confidence: 0,
+      action: 'no_match',
+    };
   }
 
   /**
@@ -320,13 +331,15 @@ export class EventMatcherService {
       eventsLinked: 0,
     };
 
-    // Get all events without a market group
+    // Get all events without an event group
     const unlinkedEvents = await this.db
       .select({ id: schema.events.id })
       .from(schema.events)
-      .where(isNull(schema.events.marketGroupId));
+      .where(isNull(schema.events.eventGroupId));
 
-    this.logger.log(`Starting batch matching for ${unlinkedEvents.length} events`);
+    this.logger.log(
+      `Starting batch matching for ${unlinkedEvents.length} events`
+    );
 
     for (const event of unlinkedEvents) {
       result.processed++;
@@ -373,37 +386,46 @@ export class EventMatcherService {
       description: event.description,
       category: event.category,
       endDate: event.endDate,
-      marketGroupId: event.marketGroupId,
+      eventGroupId: event.eventGroupId,
       outcomes,
     };
   }
 
   /**
-   * Get all unique outcomes for an event (from its contracts)
+   * Get all unique outcomes for an event from its markets
+   * NOTE: Using market-level outcome data instead of contracts
    */
   private async getEventOutcomes(eventId: string): Promise<string[]> {
     const markets = await this.db
-      .select({ id: schema.markets.id })
+      .select({
+        id: schema.markets.id,
+        platform: schema.markets.platform,
+        outcomes: schema.markets.outcomes,
+        yesSubTitle: schema.markets.yesSubTitle,
+        noSubTitle: schema.markets.noSubTitle,
+      })
       .from(schema.markets)
       .where(eq(schema.markets.eventId, eventId));
 
     if (markets.length === 0) return [];
 
-    const marketIds = markets.map((m) => m.id);
-
-    const contracts = await this.db
-      .select({
-        name: schema.contracts.name,
-        outcome: schema.contracts.outcome,
-      })
-      .from(schema.contracts)
-      .where(sql`${schema.contracts.marketId} IN (${sql.join(marketIds, sql`, `)})`);
-
-    // Collect unique outcomes (use outcome if set, otherwise name)
+    // Collect unique outcomes from market-level data
     const outcomes = new Set<string>();
-    for (const contract of contracts) {
-      const value = contract.outcome || contract.name;
-      if (value) outcomes.add(value);
+
+    for (const market of markets) {
+      if (market.platform === 'polymarket') {
+        // Polymarket: outcomes is a JSONB array of strings
+        const marketOutcomes = market.outcomes as string[] | null;
+        if (marketOutcomes && Array.isArray(marketOutcomes)) {
+          marketOutcomes.forEach((o) => outcomes.add(o));
+        }
+      } else if (market.platform === 'kalshi') {
+        // Kalshi: binary yes/no with optional sub-titles
+        const yesLabel = market.yesSubTitle || 'Yes';
+        const noLabel = market.noSubTitle || 'No';
+        outcomes.add(yesLabel);
+        outcomes.add(noLabel);
+      }
     }
 
     return Array.from(outcomes);
