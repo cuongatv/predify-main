@@ -8,7 +8,6 @@ import { EventsModule } from '../events/events.module';
 import { EventGroupsModule } from '../event-groups/event-groups.module';
 import { SeriesModule } from '../series/series.module';
 import { IntegrationsModule } from '../integrations';
-import { AdminModule } from '../admin/admin.module';
 
 @Module({
   imports: [
@@ -22,7 +21,6 @@ import { AdminModule } from '../admin/admin.module';
     EventGroupsModule,
     SeriesModule,
     IntegrationsModule,
-    AdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],

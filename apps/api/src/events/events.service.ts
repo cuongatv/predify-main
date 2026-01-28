@@ -362,12 +362,14 @@ export class EventsService {
    * Get sort column for events
    */
   private getSortColumn(sort: string) {
-    const sortMap: Record<string, typeof schema.events.createdAt> = {
-      createdAt: schema.events.createdAt,
-      name: schema.events.name,
-      endDate: schema.events.endDate,
-    };
-
-    return sortMap[sort] || schema.events.createdAt;
+    switch (sort) {
+      case 'name':
+        return schema.events.name;
+      case 'endDate':
+        return schema.events.endDate;
+      case 'createdAt':
+      default:
+        return schema.events.createdAt;
+    }
   }
 }

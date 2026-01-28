@@ -2,13 +2,23 @@ import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam } from '@nestjs/swagger';
 import { EventsService, ListEventsInput } from './events.service';
 
+/**
+ * Events Controller
+ *
+ * Handles event-related endpoints. Events contain markets with outcome data:
+ * - Polymarket: outcomes[], outcomePrices[], clobTokenIds[]
+ * - Kalshi: yesBid, yesAsk, noBid, noAsk, yesSubTitle, noSubTitle
+ */
 @ApiTags('events')
 @Controller('events')
 export class EventsController {
   constructor(private readonly eventsService: EventsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List all events with pagination and filters' })
+  @ApiOperation({
+    summary: 'List all events with pagination and filters',
+    description: 'Returns events with aggregated market stats. Events can be linked to EventGroups for cross-platform comparison.',
+  })
   @ApiQuery({
     name: 'platform',
     required: false,
@@ -28,10 +38,10 @@ export class EventsController {
     description: 'Filter by status',
   })
   @ApiQuery({
-    name: 'hasMarketGroup',
+    name: 'hasEventGroup',
     required: false,
     type: Boolean,
-    description: 'Filter by whether event is linked to a MarketGroup',
+    description: 'Filter by whether event is linked to an EventGroup',
   })
   @ApiQuery({
     name: 'limit',
@@ -64,7 +74,7 @@ export class EventsController {
     @Query('platform') platform?: 'polymarket' | 'kalshi',
     @Query('category') category?: string,
     @Query('status') status?: 'active' | 'closed' | 'resolved',
-    @Query('hasMarketGroup') hasMarketGroup?: string,
+    @Query('hasEventGroup') hasEventGroup?: string,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
     @Query('sort') sort?: string,
@@ -74,8 +84,8 @@ export class EventsController {
       platform,
       category,
       status,
-      hasMarketGroup:
-        hasMarketGroup === 'true' ? true : hasMarketGroup === 'false' ? false : undefined,
+      hasEventGroup:
+        hasEventGroup === 'true' ? true : hasEventGroup === 'false' ? false : undefined,
       limit: limit ? parseInt(limit, 10) : 20,
       offset: offset ? parseInt(offset, 10) : 0,
       sort: sort || 'createdAt',
@@ -86,16 +96,22 @@ export class EventsController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get event details with all markets and contracts' })
+  @ApiOperation({
+    summary: 'Get event details with all markets',
+    description: 'Returns event details with markets containing outcome data.',
+  })
   @ApiParam({ name: 'id', description: 'Event UUID' })
-  @ApiResponse({ status: 200, description: 'Event details with markets and contracts' })
+  @ApiResponse({ status: 200, description: 'Event details with markets and outcome data' })
   @ApiResponse({ status: 404, description: 'Event not found' })
   findOne(@Param('id') id: string) {
     return this.eventsService.findOne(id);
   }
 
   @Get('platform/:platform/external/:externalId')
-  @ApiOperation({ summary: 'Get event by platform and external ID' })
+  @ApiOperation({
+    summary: 'Get event by platform and external ID',
+    description: 'Look up an event using its platform-specific identifier.',
+  })
   @ApiParam({ name: 'platform', enum: ['polymarket', 'kalshi'] })
   @ApiParam({
     name: 'externalId',

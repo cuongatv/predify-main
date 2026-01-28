@@ -1,7 +1,7 @@
 import { Injectable, Inject, NotFoundException } from '@nestjs/common';
 import { DATABASE_CONNECTION } from '../database';
 import { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { eq, and, desc, asc, count, sum, sql, SQL } from 'drizzle-orm';
+import { eq, and, desc, asc, count, sql, SQL } from 'drizzle-orm';
 import * as schema from '../database/schema';
 import { ListMarketsInput } from './dto/list-markets.dto';
 import { MarketHistoryInput } from './dto/market-history.dto';
@@ -16,6 +16,7 @@ export class MarketsService {
   /**
    * List all markets with pagination and filters
    * Joins with events table for metadata (category, status, endDate)
+   * NOTE: Outcome data is now stored directly on markets, not in contracts
    */
   async findAll(query: ListMarketsInput) {
     const { platform, category, status, limit, offset, sort, order } = query;
@@ -33,7 +34,7 @@ export class MarketsService {
     const sortColumn = this.getSortColumn(sort);
     const orderFn = order === 'desc' ? desc : asc;
 
-    // Get markets with event data and aggregated contract stats
+    // Get markets with event data
     const marketsWithStats = await this.db
       .select({
         // Market fields
@@ -64,14 +65,22 @@ export class MarketsService {
         // Polymarket-specific
         conditionId: schema.markets.conditionId,
         marketSlug: schema.markets.marketSlug,
-        // Aggregated
-        contractCount: count(schema.contracts.id),
+        // Outcome data (stored on market)
+        outcomes: schema.markets.outcomes,
+        outcomePrices: schema.markets.outcomePrices,
+        yesBid: schema.markets.yesBid,
+        yesAsk: schema.markets.yesAsk,
+        noBid: schema.markets.noBid,
+        noAsk: schema.markets.noAsk,
+        yesSubTitle: schema.markets.yesSubTitle,
+        noSubTitle: schema.markets.noSubTitle,
+        lastPrice: schema.markets.lastPrice,
+        bestBid: schema.markets.bestBid,
+        bestAsk: schema.markets.bestAsk,
       })
       .from(schema.markets)
       .innerJoin(schema.events, eq(schema.markets.eventId, schema.events.id))
-      .leftJoin(schema.contracts, eq(schema.markets.id, schema.contracts.marketId))
       .where(whereClause)
-      .groupBy(schema.markets.id, schema.events.id)
       .orderBy(orderFn(sortColumn))
       .limit(limit)
       .offset(offset);
@@ -102,7 +111,6 @@ export class MarketsService {
         closeTime: market.closeTime,
         totalVolume: market.totalVolume || '0',
         totalLiquidity: market.totalLiquidity || '0',
-        contractCount: Number(market.contractCount),
         createdAt: market.createdAt,
         updatedAt: market.updatedAt,
         // Event context
@@ -120,6 +128,20 @@ export class MarketsService {
         marketType: market.marketType,
         conditionId: market.conditionId,
         marketSlug: market.marketSlug,
+        // Outcome data (Polymarket)
+        outcomes: market.outcomes,
+        outcomePrices: market.outcomePrices,
+        // Outcome data (Kalshi)
+        yesBid: market.yesBid,
+        yesAsk: market.yesAsk,
+        noBid: market.noBid,
+        noAsk: market.noAsk,
+        yesSubTitle: market.yesSubTitle,
+        noSubTitle: market.noSubTitle,
+        // Common price data
+        lastPrice: market.lastPrice,
+        bestBid: market.bestBid,
+        bestAsk: market.bestAsk,
       })),
       pagination: {
         total: totalCount,
@@ -131,7 +153,8 @@ export class MarketsService {
   }
 
   /**
-   * Get market details with event context and all contracts
+   * Get market details with event context
+   * NOTE: Outcome data is stored directly on market, not in contracts
    */
   async findOne(id: string) {
     // Get market with event
@@ -140,27 +163,16 @@ export class MarketsService {
       with: {
         event: {
           with: {
-            marketGroup: true,
+            eventGroup: true,
             series: true,
           },
         },
-        contracts: true,
       },
     });
 
     if (!market) {
       throw new NotFoundException(`Market with ID "${id}" not found`);
     }
-
-    // Calculate aggregated values from contracts
-    const totalVolume = market.contracts.reduce(
-      (sum, c) => sum + parseFloat(c.volume || '0'),
-      0
-    );
-    const totalLiquidity = market.contracts.reduce(
-      (sum, c) => sum + parseFloat(c.liquidity || '0'),
-      0
-    );
 
     return {
       id: market.id,
@@ -176,14 +188,29 @@ export class MarketsService {
       resolutionSource: market.resolutionSource,
       resolvedAt: market.resolvedAt,
       result: market.result,
-      // Platform-specific
+      // Platform-specific identifiers
       ticker: market.ticker,
       marketType: market.marketType,
       conditionId: market.conditionId,
       marketSlug: market.marketSlug,
-      // Aggregated
-      totalVolume: totalVolume.toFixed(2),
-      totalLiquidity: totalLiquidity.toFixed(2),
+      // Polymarket outcome data
+      outcomes: market.outcomes,
+      outcomePrices: market.outcomePrices,
+      clobTokenIds: market.clobTokenIds,
+      // Kalshi outcome data
+      yesBid: market.yesBid,
+      yesAsk: market.yesAsk,
+      noBid: market.noBid,
+      noAsk: market.noAsk,
+      yesSubTitle: market.yesSubTitle,
+      noSubTitle: market.noSubTitle,
+      // Common price data
+      lastPrice: market.lastPrice,
+      bestBid: market.bestBid,
+      bestAsk: market.bestAsk,
+      // Aggregated data
+      totalVolume: market.totalVolume || '0',
+      totalLiquidity: market.totalLiquidity || '0',
       tags: market.tags,
       metadata: market.metadata,
       createdAt: market.createdAt,
@@ -204,12 +231,12 @@ export class MarketsService {
             eventTicker: market.event.eventTicker,
             seriesTicker: market.event.seriesTicker,
             mutuallyExclusive: market.event.mutuallyExclusive,
-            // MarketGroup if linked
-            marketGroup: market.event.marketGroup
+            // EventGroup if linked
+            eventGroup: market.event.eventGroup
               ? {
-                  id: market.event.marketGroup.id,
-                  name: market.event.marketGroup.name,
-                  slug: market.event.marketGroup.slug,
+                  id: market.event.eventGroup.id,
+                  name: market.event.eventGroup.name,
+                  slug: market.event.eventGroup.slug,
                 }
               : null,
             // Series for Kalshi
@@ -222,30 +249,14 @@ export class MarketsService {
               : null,
           }
         : null,
-      // Contracts with all fields
-      contracts: market.contracts.map((c) => ({
-        id: c.id,
-        externalId: c.externalId,
-        platform: c.platform,
-        name: c.name,
-        outcome: c.outcome,
-        currentPrice: c.currentPrice,
-        bidPrice: c.bidPrice,
-        askPrice: c.askPrice,
-        volume: c.volume,
-        liquidity: c.liquidity,
-        tokenId: c.tokenId,
-        clobTokenId: c.clobTokenId,
-        isWinner: c.isWinner,
-        metadata: c.metadata,
-      })),
     };
   }
 
   /**
-   * Get contracts for a specific market with all platform-specific fields
+   * Get outcomes for a specific market
+   * Returns outcome data based on platform (Polymarket arrays or Kalshi yes/no)
    */
-  async getContracts(marketId: string) {
+  async getOutcomes(marketId: string) {
     const market = await this.db.query.markets.findFirst({
       where: eq(schema.markets.id, marketId),
     });
@@ -254,52 +265,59 @@ export class MarketsService {
       throw new NotFoundException(`Market with ID "${marketId}" not found`);
     }
 
-    const contracts = await this.db
-      .select({
-        id: schema.contracts.id,
-        externalId: schema.contracts.externalId,
-        platform: schema.contracts.platform,
-        name: schema.contracts.name,
-        outcome: schema.contracts.outcome,
-        currentPrice: schema.contracts.currentPrice,
-        bidPrice: schema.contracts.bidPrice,
-        askPrice: schema.contracts.askPrice,
-        volume: schema.contracts.volume,
-        liquidity: schema.contracts.liquidity,
-        tokenId: schema.contracts.tokenId,
-        clobTokenId: schema.contracts.clobTokenId,
-        isWinner: schema.contracts.isWinner,
-        metadata: schema.contracts.metadata,
-        createdAt: schema.contracts.createdAt,
-        updatedAt: schema.contracts.updatedAt,
-      })
-      .from(schema.contracts)
-      .where(eq(schema.contracts.marketId, marketId));
+    if (market.platform === 'polymarket') {
+      // Polymarket: outcomes and outcomePrices are arrays
+      const outcomes = (market.outcomes as string[]) || [];
+      const prices = (market.outcomePrices as number[]) || [];
+      const tokenIds = (market.clobTokenIds as string[]) || [];
 
-    return {
-      marketId,
-      marketName: market.name,
-      platform: market.platform,
-      contracts: contracts.map((c) => ({
-        ...c,
-        // Ensure numeric types are properly formatted
-        currentPrice: c.currentPrice || '0',
-        bidPrice: c.bidPrice || null,
-        askPrice: c.askPrice || null,
-        volume: c.volume || '0',
-        liquidity: c.liquidity || '0',
-      })),
-    };
+      return {
+        marketId,
+        marketName: market.name,
+        platform: market.platform,
+        outcomes: outcomes.map((outcome, idx) => ({
+          name: outcome,
+          price: prices[idx] ?? null,
+          clobTokenId: tokenIds[idx] ?? null,
+        })),
+      };
+    } else {
+      // Kalshi: binary yes/no
+      return {
+        marketId,
+        marketName: market.name,
+        platform: market.platform,
+        outcomes: [
+          {
+            name: market.yesSubTitle || 'Yes',
+            price: market.yesBid && market.yesAsk
+              ? (parseFloat(market.yesBid) + parseFloat(market.yesAsk)) / 2
+              : null,
+            bidPrice: market.yesBid ? parseFloat(market.yesBid) : null,
+            askPrice: market.yesAsk ? parseFloat(market.yesAsk) : null,
+          },
+          {
+            name: market.noSubTitle || 'No',
+            price: market.noBid && market.noAsk
+              ? (parseFloat(market.noBid) + parseFloat(market.noAsk)) / 2
+              : null,
+            bidPrice: market.noBid ? parseFloat(market.noBid) : null,
+            askPrice: market.noAsk ? parseFloat(market.noAsk) : null,
+          },
+        ],
+      };
+    }
   }
 
   /**
    * Get historical price data for charts
-   * Includes bidPrice and askPrice for Kalshi markets
+   * NOTE: Price history implementation is deferred - using contracts/prices tables for now
+   * This will be updated when market-level price history is implemented
    */
   async getHistory(marketId: string, query: MarketHistoryInput) {
     const { contractId, startDate, endDate, interval } = query;
 
-    // First verify market exists and get contracts
+    // First verify market exists
     const market = await this.db.query.markets.findFirst({
       where: eq(schema.markets.id, marketId),
       with: { contracts: true },
@@ -310,6 +328,7 @@ export class MarketsService {
     }
 
     // Get contract IDs for this market (or specific contract)
+    // NOTE: Using legacy contracts table until price history is implemented at market level
     const contractIds = contractId
       ? [contractId]
       : market.contracts.map((c) => c.id);
@@ -394,14 +413,16 @@ export class MarketsService {
    * Get sort column - handles fields that may be on markets or events table
    */
   private getSortColumn(sort: string) {
-    const sortMap: Record<string, SQL | typeof schema.markets.createdAt> = {
-      createdAt: schema.markets.createdAt,
-      name: schema.markets.name,
-      volume: schema.markets.totalVolume,
-      // endDate is now on events table
-      endDate: schema.events.endDate,
-    };
-
-    return sortMap[sort] || schema.markets.createdAt;
+    switch (sort) {
+      case 'name':
+        return schema.markets.name;
+      case 'volume':
+        return schema.markets.totalVolume;
+      case 'endDate':
+        return schema.events.endDate;
+      case 'createdAt':
+      default:
+        return schema.markets.createdAt;
+    }
   }
 }
