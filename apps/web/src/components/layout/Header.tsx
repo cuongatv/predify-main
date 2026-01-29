@@ -9,6 +9,7 @@ import {
   SheetTrigger,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
 export function Header() {
   return (
@@ -19,17 +20,19 @@ export function Header() {
         </Link>
 
         {/* Desktop Navigation */}
-        <nav className="ml-auto hidden md:flex items-center space-x-8">
+        <nav className="ml-auto hidden md:flex items-center space-x-4">
           <Link
             href="/markets"
             className="text-sm lg:text-base font-medium text-muted-foreground hover:text-foreground transition-colors"
           >
             Markets
           </Link>
+          <ThemeToggle />
         </nav>
 
         {/* Mobile Navigation */}
-        <div className="ml-auto md:hidden">
+        <div className="ml-auto flex items-center gap-2 md:hidden">
+          <ThemeToggle />
           <Sheet>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon">

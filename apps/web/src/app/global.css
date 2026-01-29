@@ -51,37 +51,41 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Custom colors from Figma design */
-  --color-primary-blue: #3B82F6;
-  --color-primary-blue-dark: #2563EB;
+  /* Custom colors from Figma design (variable-based for dark mode) */
+  --color-primary-blue: var(--figma-primary-blue);
+  --color-primary-blue-dark: var(--figma-primary-blue-dark);
 
-  --color-success: #22C55E;
-  --color-success-light: #86EFAC;
-  --color-success-dark: #16A34A;
-  --color-success-darker: #059669;
+  --color-success: var(--figma-success);
+  --color-success-light: var(--figma-success-light);
+  --color-success-dark: var(--figma-success-dark);
+  --color-success-darker: var(--figma-success-darker);
 
-  --color-error: #EF4444;
-  --color-error-light: #FCA5A5;
-  --color-error-dark: #DC2626;
+  --color-error: var(--figma-error);
+  --color-error-light: var(--figma-error-light);
+  --color-error-dark: var(--figma-error-dark);
 
-  --color-warning: #FBBF24;
+  --color-warning: var(--figma-warning);
 
   /* Gray scale */
-  --color-gray-50: #F9FAFB;
-  --color-gray-100: #F3F4F6;
-  --color-gray-200: #E5E7EB;
-  --color-gray-300: #D1D5DB;
-  --color-gray-400: #9CA3AF;
-  --color-gray-500: #6B7280;
-  --color-gray-600: #4B5563;
-  --color-gray-700: #374151;
-  --color-gray-800: #1F2937;
-  --color-gray-900: #111827;
-  --color-gray-950: #191919;
+  --color-gray-50: var(--figma-gray-50);
+  --color-gray-100: var(--figma-gray-100);
+  --color-gray-200: var(--figma-gray-200);
+  --color-gray-300: var(--figma-gray-300);
+  --color-gray-400: var(--figma-gray-400);
+  --color-gray-500: var(--figma-gray-500);
+  --color-gray-600: var(--figma-gray-600);
+  --color-gray-700: var(--figma-gray-700);
+  --color-gray-800: var(--figma-gray-800);
+  --color-gray-900: var(--figma-gray-900);
+  --color-gray-950: var(--figma-gray-950);
+
+  /* Platform brand colors */
+  --color-polymarket: var(--figma-polymarket);
+  --color-kalshi: var(--figma-kalshi);
 
   /* Background colors */
-  --color-background-secondary: #F3F4F6;
-  --color-background-dark: #191919;
+  --color-background-secondary: var(--figma-bg-secondary);
+  --color-background-dark: var(--figma-bg-dark);
 
   /* Custom spacing tokens */
   --spacing-xxs: 0.125rem;
@@ -96,6 +100,33 @@
 
 :root {
   --radius: 0.625rem;
+
+  /* Figma design tokens (light mode) */
+  --figma-primary-blue: #3B82F6;
+  --figma-primary-blue-dark: #2563EB;
+  --figma-success: #22C55E;
+  --figma-success-light: #86EFAC;
+  --figma-success-dark: #16A34A;
+  --figma-success-darker: #059669;
+  --figma-error: #EF4444;
+  --figma-error-light: #FCA5A5;
+  --figma-error-dark: #DC2626;
+  --figma-warning: #FBBF24;
+  --figma-gray-50: #F9FAFB;
+  --figma-gray-100: #F3F4F6;
+  --figma-gray-200: #E5E7EB;
+  --figma-gray-300: #D1D5DB;
+  --figma-gray-400: #9CA3AF;
+  --figma-gray-500: #6B7280;
+  --figma-gray-600: #4B5563;
+  --figma-gray-700: #374151;
+  --figma-gray-800: #1F2937;
+  --figma-gray-900: #111827;
+  --figma-gray-950: #191919;
+  --figma-polymarket: #1452F0;
+  --figma-kalshi: #09C285;
+  --figma-bg-secondary: #F3F4F6;
+  --figma-bg-dark: #191919;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -130,6 +161,33 @@
 }
 
 .dark {
+  /* Figma design tokens (dark mode) */
+  --figma-primary-blue: #60A5FA;
+  --figma-primary-blue-dark: #3B82F6;
+  --figma-success: #4ADE80;
+  --figma-success-light: #166534;
+  --figma-success-dark: #86EFAC;
+  --figma-success-darker: #34D399;
+  --figma-error: #F87171;
+  --figma-error-light: #7F1D1D;
+  --figma-error-dark: #FCA5A5;
+  --figma-warning: #FDE68A;
+  --figma-gray-50: #111827;
+  --figma-gray-100: #1F2937;
+  --figma-gray-200: #374151;
+  --figma-gray-300: #4B5563;
+  --figma-gray-400: #6B7280;
+  --figma-gray-500: #9CA3AF;
+  --figma-gray-600: #D1D5DB;
+  --figma-gray-700: #E5E7EB;
+  --figma-gray-800: #F3F4F6;
+  --figma-gray-900: #F9FAFB;
+  --figma-gray-950: #FFFFFF;
+  --figma-polymarket: #6B9BF7;
+  --figma-kalshi: #34D399;
+  --figma-bg-secondary: #1F2937;
+  --figma-bg-dark: #F9FAFB;
+
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);

@@ -55,7 +55,7 @@ export function MarketDetailContent({ marketId }: Props) {
                   {eventGroup.name}
                 </h1>
                 {hasBothPlatforms ? (
-                  <Badge className="bg-gradient-to-r from-violet-500/20 to-blue-500/20 text-violet-300 border-violet-500/30">
+                  <Badge className="bg-gradient-to-r from-polymarket/20 to-kalshi/20 text-polymarket border-polymarket/30">
                     Cross-Platform
                   </Badge>
                 ) : (
@@ -64,8 +64,8 @@ export function MarketDetailContent({ marketId }: Props) {
                       key={p.platform}
                       className={
                         p.platform === 'polymarket'
-                          ? 'bg-violet-500/20 text-violet-300 border-violet-500/30'
-                          : 'bg-blue-500/20 text-blue-300 border-blue-500/30'
+                          ? 'bg-polymarket/20 text-polymarket border-polymarket/30'
+                          : 'bg-kalshi/20 text-kalshi border-kalshi/30'
                       }
                     >
                       {p.platform === 'polymarket' ? 'Polymarket' : 'Kalshi'}
@@ -189,8 +189,8 @@ function OutcomeComparisonCard({
                   variant="secondary"
                   className={
                     priceData.platform === 'polymarket'
-                      ? 'bg-violet-500/10 text-violet-600 dark:text-violet-400 border-0'
-                      : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-0'
+                      ? 'bg-polymarket/10 text-polymarket border-0'
+                      : 'bg-kalshi/10 text-kalshi border-0'
                   }
                 >
                   {priceData.platform === 'polymarket' ? 'Polymarket' : 'Kalshi'}
@@ -229,8 +229,8 @@ function EventCard({ event }: { event: EventGroupEvent }) {
             variant="secondary"
             className={
               event.platform === 'polymarket'
-                ? 'bg-violet-500/10 text-violet-600 dark:text-violet-400 border-0'
-                : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-0'
+                ? 'bg-polymarket/10 text-polymarket border-0'
+                : 'bg-kalshi/10 text-kalshi border-0'
             }
           >
             {event.platform === 'polymarket' ? 'Polymarket' : 'Kalshi'}

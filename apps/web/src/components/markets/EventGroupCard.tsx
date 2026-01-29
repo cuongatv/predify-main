@@ -27,7 +27,7 @@ export function EventGroupCard({ eventGroup }: EventGroupCardProps) {
               {hasBothPlatforms ? (
                 <Badge
                   variant="secondary"
-                  className="bg-gradient-to-r from-violet-500/10 to-blue-500/10 text-violet-600 dark:text-violet-400 border-0 text-xs"
+                  className="bg-gradient-to-r from-polymarket/10 to-kalshi/10 text-polymarket border-0 text-xs"
                 >
                   Cross-Platform
                 </Badge>
@@ -38,8 +38,8 @@ export function EventGroupCard({ eventGroup }: EventGroupCardProps) {
                     variant="secondary"
                     className={
                       p.platform === 'polymarket'
-                        ? 'bg-violet-500/10 text-violet-600 dark:text-violet-400 border-0 text-xs'
-                        : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-0 text-xs'
+                        ? 'bg-polymarket/10 text-polymarket border-0 text-xs'
+                        : 'bg-kalshi/10 text-kalshi border-0 text-xs'
                     }
                   >
                     {p.platform === 'polymarket' ? 'Polymarket' : 'Kalshi'}

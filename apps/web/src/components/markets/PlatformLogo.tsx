@@ -23,7 +23,7 @@ export function PlatformLogo({
     return (
       <div
         className={cn(
-          'inline-flex items-center gap-1 font-semibold text-[#3B82F6]',
+          'inline-flex items-center gap-1 font-semibold text-primary-blue',
           sizeClasses[size],
           className
         )}
@@ -46,7 +46,7 @@ export function PlatformLogo({
     return (
       <div
         className={cn(
-          'inline-flex items-center gap-1 font-semibold text-[#191919]',
+          'inline-flex items-center gap-1 font-semibold text-foreground',
           sizeClasses[size],
           className
         )}
@@ -68,8 +68,8 @@ export function PlatformBadge({
   className?: string;
 }) {
   const colors = {
-    polymarket: 'bg-blue-100 text-blue-700',
-    kalshi: 'bg-gray-100 text-gray-700',
+    polymarket: 'bg-primary-blue/10 text-primary-blue',
+    kalshi: 'bg-kalshi/10 text-kalshi',
   };
 
   return (

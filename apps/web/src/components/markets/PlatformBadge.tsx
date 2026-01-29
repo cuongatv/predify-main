@@ -18,13 +18,13 @@ const platformConfig: Record<
 > = {
   polymarket: {
     label: 'Polymarket',
-    bgColor: 'bg-violet-500/10',
-    textColor: 'text-violet-600 dark:text-violet-400',
+    bgColor: 'bg-polymarket/10',
+    textColor: 'text-polymarket',
   },
   kalshi: {
     label: 'Kalshi',
-    bgColor: 'bg-blue-500/10',
-    textColor: 'text-blue-600 dark:text-blue-400',
+    bgColor: 'bg-kalshi/10',
+    textColor: 'text-kalshi',
   },
 };
 
