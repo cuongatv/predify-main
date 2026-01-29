@@ -1,7 +1,8 @@
 import { Injectable, Inject, NotFoundException } from '@nestjs/common';
 import { DATABASE_CONNECTION } from '../database';
 import { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { eq, desc, asc, count, sql, SQL, and } from 'drizzle-orm';
+import { eq, desc, asc, count, SQL, and } from 'drizzle-orm';
+import type { PgColumn } from 'drizzle-orm/pg-core';
 import * as schema from '../database/schema';
 
 export interface ListSeriesInput {
@@ -254,13 +255,15 @@ export class SeriesService {
   /**
    * Get sort column
    */
-  private getSortColumn(sort: string) {
-    const sortMap: Record<string, typeof schema.series.createdAt> = {
-      createdAt: schema.series.createdAt,
-      name: schema.series.name,
-      ticker: schema.series.ticker,
-    };
-
-    return sortMap[sort] || schema.series.createdAt;
+  private getSortColumn(sort: string): PgColumn {
+    switch (sort) {
+      case 'name':
+        return schema.series.name;
+      case 'ticker':
+        return schema.series.ticker;
+      case 'createdAt':
+      default:
+        return schema.series.createdAt;
+    }
   }
 }

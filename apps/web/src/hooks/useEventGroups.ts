@@ -18,6 +18,13 @@ export interface EventGroupListItemMarket {
   platform: 'polymarket' | 'kalshi';
   totalVolume: string | null;
   totalLiquidity: string | null;
+  topOutcome: TopOutcome | null;
+}
+
+// Top outcome prices for ratio bar display
+export interface TopOutcome {
+  yesPrice: number;
+  noPrice: number;
 }
 
 // EventGroup in list response

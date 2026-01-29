@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { formatVolume, formatDate } from '@/utils/format';
 import { useFilterStore, type SortBy, type SortOrder } from '@/stores/filter-store';
 import { cn } from '@/lib/utils';
+import { OutcomeRatioBar } from './OutcomeRatioBar';
 import type { EventGroupListItem } from '@/hooks/useEventGroups';
 
 interface EventGroupTableProps {
@@ -21,7 +22,7 @@ const columns = [
   { key: 'name', label: 'Market', sortable: true, width: 'flex-1 min-w-[180px]', hidden: '' },
   { key: 'platforms', label: 'Source', sortable: false, width: 'w-[120px] lg:w-[160px]', hidden: '' },
   { key: 'volume', label: 'Volume', sortable: true, width: 'w-[100px] lg:w-[110px]', hidden: '' },
-  { key: 'openInterest', label: 'Open Interest', sortable: true, width: 'w-[110px]', hidden: 'hidden xl:flex' },
+  { key: 'openInterest', label: 'Open Interest', sortable: true, width: 'w-[120px]', hidden: 'hidden xl:flex' },
   { key: 'endDate', label: 'Ends', sortable: true, width: 'w-[90px] lg:w-[100px]', hidden: '' },
   { key: 'category', label: 'Tags', sortable: false, width: 'w-[100px] lg:w-[120px]', hidden: '' },
 ] as const;
@@ -254,6 +255,13 @@ export function EventGroupTable({
                       >
                         <div className="flex-1 min-w-[180px]">
                           <span className="text-sm text-foreground/80">{market.name}</span>
+                        </div>
+                        <div className="w-[190px]">
+                          {market.topOutcome ? (
+                            <OutcomeRatioBar topOutcome={market.topOutcome} />
+                          ) : (
+                            <span className="text-xs text-muted-foreground">-</span>
+                          )}
                         </div>
                         <div className="w-[120px] lg:w-[160px]">
                           <Badge

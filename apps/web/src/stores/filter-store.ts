@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 
 export type Platform = 'all' | 'polymarket' | 'kalshi';
-export type SortBy = 'volume' | 'createdAt' | 'endDate' | 'name';
+export type SortBy = 'volume' | 'createdAt' | 'endDate' | 'name' | 'openInterest';
 export type SortOrder = 'asc' | 'desc';
 export type MarketStatus = 'all' | 'active' | 'closed';
 
