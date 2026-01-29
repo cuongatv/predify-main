@@ -1,3 +1,7 @@
+# 2601.29.ea57295 (2026-01-29)
+
+This was a version bump only for api to align it with other projects, there were no code changes.
+
 # 2601.29.0ad456e (2026-01-29)
 
 This was a version bump only for api to align it with other projects, there were no code changes.
