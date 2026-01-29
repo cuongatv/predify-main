@@ -1,15 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiQuery,
-  ApiParam,
-} from '@nestjs/swagger';
-import {
-  EventGroupsService,
-  ListEventGroupsInput,
-} from './event-groups.service';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
+import { EventGroupsService } from './event-groups.service';
+import { ListEventGroupsDto } from './dto/list-event-groups.dto';
 
 @ApiTags('event-groups')
 @Controller('event-groups')
@@ -18,54 +10,8 @@ export class EventGroupsController {
 
   @Get()
   @ApiOperation({ summary: 'List all event groups with pagination' })
-  @ApiQuery({
-    name: 'category',
-    required: false,
-    type: String,
-    description: 'Filter by category',
-  })
-  @ApiQuery({
-    name: 'limit',
-    required: false,
-    type: Number,
-    example: 20,
-    description: 'Number of results per page',
-  })
-  @ApiQuery({
-    name: 'offset',
-    required: false,
-    type: Number,
-    example: 0,
-    description: 'Pagination offset',
-  })
-  @ApiQuery({
-    name: 'sort',
-    required: false,
-    enum: ['createdAt', 'name'],
-    description: 'Sort field',
-  })
-  @ApiQuery({
-    name: 'order',
-    required: false,
-    enum: ['asc', 'desc'],
-    description: 'Sort order',
-  })
   @ApiResponse({ status: 200, description: 'Paginated list of event groups' })
-  findAll(
-    @Query('category') category?: string,
-    @Query('limit') limit?: string,
-    @Query('offset') offset?: string,
-    @Query('sort') sort?: string,
-    @Query('order') order?: 'asc' | 'desc'
-  ) {
-    const query: ListEventGroupsInput = {
-      category,
-      limit: limit ? parseInt(limit, 10) : 20,
-      offset: offset ? parseInt(offset, 10) : 0,
-      sort: sort || 'createdAt',
-      order: order || 'desc',
-    };
-
+  findAll(@Query() query: ListEventGroupsDto) {
     return this.eventGroupsService.findAll(query);
   }
 

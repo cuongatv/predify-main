@@ -1,16 +1,9 @@
 import { Injectable, Inject, NotFoundException } from '@nestjs/common';
 import { DATABASE_CONNECTION } from '../database';
 import { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { eq, desc, asc, count, SQL, and } from 'drizzle-orm';
+import { eq, desc, asc, count, sql, SQL, and } from 'drizzle-orm';
 import * as schema from '../database/schema';
-
-export interface ListEventGroupsInput {
-  category?: string;
-  limit: number;
-  offset: number;
-  sort: string;
-  order: 'asc' | 'desc';
-}
+import { ListEventGroupsInput } from './dto/list-event-groups.dto';
 
 @Injectable()
 export class EventGroupsService {
@@ -31,11 +24,12 @@ export class EventGroupsService {
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
-    // Get sort column
-    const sortColumn = this.getSortColumn(sort);
     const orderFn = order === 'desc' ? desc : asc;
 
-    // Get event groups with linked events count
+    // Aggregate volume from markets via events
+    const totalVolumeSql = sql<string>`coalesce(sum(${schema.markets.totalVolume}), 0)`;
+
+    // Get event groups with linked events count and aggregated volume
     const groupsWithStats = await this.db
       .select({
         id: schema.eventGroups.id,
@@ -49,15 +43,17 @@ export class EventGroupsService {
         createdAt: schema.eventGroups.createdAt,
         updatedAt: schema.eventGroups.updatedAt,
         eventCount: count(schema.events.id),
+        totalVolumeAgg: totalVolumeSql.as('total_volume_agg'),
       })
       .from(schema.eventGroups)
       .leftJoin(
         schema.events,
         eq(schema.eventGroups.id, schema.events.eventGroupId)
       )
+      .leftJoin(schema.markets, eq(schema.events.id, schema.markets.eventId))
       .where(whereClause)
       .groupBy(schema.eventGroups.id)
-      .orderBy(orderFn(sortColumn))
+      .orderBy(orderFn(this.getSortColumn(sort, totalVolumeSql)))
       .limit(limit)
       .offset(offset);
 
@@ -352,8 +348,10 @@ export class EventGroupsService {
   /**
    * Get sort column
    */
-  private getSortColumn(sort: string) {
+  private getSortColumn(sort: string, totalVolumeAgg?: SQL) {
     switch (sort) {
+      case 'volume':
+        return totalVolumeAgg ?? schema.eventGroups.createdAt;
       case 'name':
         return schema.eventGroups.name;
       case 'createdAt':
