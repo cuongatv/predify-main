@@ -312,11 +312,17 @@ export class EventMatcherService {
       }
     }
 
+    // No match found - create standalone group for this event
+    const standaloneGroupId = await this.createEventGroup(
+      [eventId],
+      1.0, // 100% confidence for self
+      false
+    );
     return {
-      matched: false,
-      eventGroupId: null,
-      confidence: 0,
-      action: 'no_match',
+      matched: true,
+      eventGroupId: standaloneGroupId,
+      confidence: 1.0,
+      action: 'created_standalone',
     };
   }
 
@@ -354,6 +360,9 @@ export class EventMatcherService {
           result.eventsLinked += 2; // Both events linked
         } else if (matchResult.action === 'added_to_group') {
           result.eventsLinked++;
+        } else if (matchResult.action === 'created_standalone') {
+          result.groupsCreated++;
+          result.eventsLinked++; // Single event linked to standalone group
         }
       }
     }

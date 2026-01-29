@@ -6,7 +6,7 @@
     "dev": "bun nx run-many -t dev --projects=web,api",
     "dev:web": "bun nx dev web",
     "dev:api": "bun nx serve api",
-    "build": "bun nx run-many -t build",
+    "build": "bun nx run-many -t build --skip-nx-cache",
     "build:web": "bun nx build web --skip-nx-cache",
     "build:api": "bun nx build api --skip-nx-cache",
     "lint": "bun nx run-many -t lint",
@@ -14,7 +14,9 @@
     "drizzle:generate": "drizzle-kit generate",
     "drizzle:push": "drizzle-kit push",
     "drizzle:studio": "drizzle-kit studio",
-    "db:seed": "bun run apps/api/src/seed/index.ts"
+    "db:seed": "bun run apps/api/src/seed/index.ts",
+    "build:docker": "bun nx run-many -t build:docker --skip-nx-cache",
+    "release": "bun nx release --dockerVersionScheme=production --yes"
   },
   "private": true,
   "dependencies": {

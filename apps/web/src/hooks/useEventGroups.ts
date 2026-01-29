@@ -11,6 +11,15 @@ export interface PlatformBreakdown {
   marketCount?: number;
 }
 
+// Market in list item (lightweight for expanded view)
+export interface EventGroupListItemMarket {
+  id: string;
+  name: string;
+  platform: 'polymarket' | 'kalshi';
+  totalVolume: string | null;
+  totalLiquidity: string | null;
+}
+
 // EventGroup in list response
 export interface EventGroupListItem {
   id: string;
@@ -29,6 +38,7 @@ export interface EventGroupListItem {
   totalLiquidity: string;
   endDate: string | null;
   platforms: PlatformBreakdown[];
+  markets: EventGroupListItemMarket[];
 }
 
 // Market within EventGroup detail (outcomes stored directly on market)

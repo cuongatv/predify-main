@@ -28,6 +28,15 @@ interface PlatformSyncState {
 }
 
 /**
+ * Result of storing an event
+ */
+interface StoreEventResult {
+  eventId: string;
+  marketsCount: number;
+  isNewEvent: boolean;
+}
+
+/**
  * Service to aggregate market data from multiple platforms and sync with database
  * Uses Event-first approach: Event → Market → Contract hierarchy
  */
@@ -247,7 +256,7 @@ export class MarketAggregatorService implements OnModuleInit {
         try {
           const result = await this.storeEvent(event);
           eventsCount++;
-          marketsCount += result;
+          marketsCount += result.marketsCount;
         } catch (error) {
           this.logger.error(
             `Error storing Polymarket event ${event.externalId}:`,
@@ -312,7 +321,7 @@ export class MarketAggregatorService implements OnModuleInit {
         try {
           const result = await this.storeEvent(event);
           eventsCount++;
-          marketsCount += result;
+          marketsCount += result.marketsCount;
         } catch (error) {
           this.logger.error(
             `Error storing Kalshi event ${event.externalId}:`,
@@ -369,11 +378,11 @@ export class MarketAggregatorService implements OnModuleInit {
         return null;
       }
 
-      const marketsCount = await this.storeEvent(event);
+      const result = await this.storeEvent(event);
       this.logger.log(
-        `Successfully synced event ${externalId} from ${platform}: ${marketsCount} markets`
+        `Successfully synced event ${externalId} from ${platform}: ${result.marketsCount} markets`
       );
-      return { markets: marketsCount };
+      return { markets: result.marketsCount };
     } catch (error) {
       this.logger.error(
         `Error syncing event ${externalId} from ${platform}:`,
@@ -437,11 +446,13 @@ export class MarketAggregatorService implements OnModuleInit {
 
   /**
    * Store an Event with its Markets (upsert)
+   * Also runs real-time matching for newly created events
    */
   private async storeEvent(
     event: TransformedEvent
-  ): Promise<number> {
+  ): Promise<StoreEventResult> {
     let marketsCount = 0;
+    let isNewEvent = false;
 
     try {
       // Find series ID for Kalshi events
@@ -492,6 +503,7 @@ export class MarketAggregatorService implements OnModuleInit {
           .returning();
 
         eventId = updated.id;
+        isNewEvent = false;
       } else {
         // Insert new event
         const [inserted] = await this.db
@@ -515,6 +527,7 @@ export class MarketAggregatorService implements OnModuleInit {
           .returning();
 
         eventId = inserted.id;
+        isNewEvent = true;
       }
 
       // Store markets within this event
@@ -523,11 +536,31 @@ export class MarketAggregatorService implements OnModuleInit {
         marketsCount++;
       }
 
-      return marketsCount;
+      // Real-time matching for new events only
+      if (isNewEvent && this.eventMatcherService && this.shouldRunRealTimeMatching()) {
+        try {
+          const matchResult = await this.eventMatcherService.processNewEvent(eventId);
+          this.logger.debug(
+            `Event ${eventId} grouped: ${matchResult.action} (group: ${matchResult.eventGroupId})`
+          );
+        } catch (matchError) {
+          // Log but don't fail - matching is non-critical
+          this.logger.warn(`Real-time matching failed for event ${eventId}:`, matchError);
+        }
+      }
+
+      return { eventId, marketsCount, isNewEvent };
     } catch (error) {
       this.logger.error(`Error in storeEvent for ${event.externalId}:`, error);
       throw error;
     }
+  }
+
+  /**
+   * Check if real-time matching is enabled
+   */
+  private shouldRunRealTimeMatching(): boolean {
+    return this.configService.get<string>('ENABLE_REALTIME_MATCHING') !== 'false';
   }
 
   /**

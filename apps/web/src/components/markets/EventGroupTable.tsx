@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpDown, ChevronUp, ChevronDown, ChevronRight } from 'lucide-react';
+import { ArrowUpDown, ChevronUp, ChevronDown, Plus, Minus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -189,12 +189,11 @@ export function EventGroupTable({
                   className="w-10 h-10 md:w-8 md:h-8 flex items-center justify-center rounded hover:bg-muted active:bg-muted/80 transition-colors shrink-0"
                   aria-label={isExpanded ? 'Collapse' : 'Expand'}
                 >
-                  <ChevronRight
-                    className={cn(
-                      'h-5 w-5 md:h-4 md:w-4 transition-transform duration-200',
-                      isExpanded && 'rotate-90'
-                    )}
-                  />
+                  {isExpanded ? (
+                    <Minus className="h-4 w-4 md:h-3.5 md:w-3.5 text-muted-foreground" />
+                  ) : (
+                    <Plus className="h-4 w-4 md:h-3.5 md:w-3.5 text-muted-foreground" />
+                  )}
                 </button>
 
                 {/* Market name */}
@@ -243,36 +242,50 @@ export function EventGroupTable({
                 </div>
               </div>
 
-              {/* Expanded platform breakdown */}
+              {/* Expanded markets list */}
               {isExpanded && (
-                <div className="border-t border-border bg-muted/20 px-4 py-3 pl-12">
-                  <p className="text-sm text-muted-foreground mb-2">
-                    Platform Breakdown
-                  </p>
-                  <div className="space-y-2">
-                    {group.platforms.map((p) => (
+                <div className="border-t border-border bg-muted/20">
+                  {/* Markets rows */}
+                  {group.markets && group.markets.length > 0 ? (
+                    group.markets.map((market) => (
                       <div
-                        key={p.platform}
-                        className="flex items-center gap-4 text-sm"
+                        key={market.id}
+                        className="flex items-center gap-2 lg:gap-4 px-3 md:px-4 py-2 pl-14 md:pl-16 border-t border-border/50 min-w-fit hover:bg-muted/30 transition-colors"
                       >
-                        <Badge
-                          variant="secondary"
-                          className={
-                            p.platform === 'polymarket'
-                              ? 'bg-violet-500/10 text-violet-600 dark:text-violet-400 border-0'
-                              : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-0'
-                          }
-                        >
-                          {p.platform === 'polymarket' ? 'Polymarket' : 'Kalshi'}
-                        </Badge>
-                        <span className="text-muted-foreground">
-                          {p.eventCount} event{p.eventCount !== 1 ? 's' : ''}
-                          {p.marketCount !== undefined &&
-                            `, ${p.marketCount} market${p.marketCount !== 1 ? 's' : ''}`}
-                        </span>
+                        <div className="flex-1 min-w-[180px]">
+                          <span className="text-sm text-foreground/80">{market.name}</span>
+                        </div>
+                        <div className="w-[120px] lg:w-[160px]">
+                          <Badge
+                            variant="secondary"
+                            className={
+                              market.platform === 'polymarket'
+                                ? 'bg-violet-500/10 text-violet-600 dark:text-violet-400 border-0 text-xs'
+                                : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-0 text-xs'
+                            }
+                          >
+                            {market.platform === 'polymarket' ? 'Polymarket' : 'Kalshi'}
+                          </Badge>
+                        </div>
+                        <div className="w-[100px] lg:w-[110px]">
+                          <span className="text-sm text-foreground/80">
+                            {market.totalVolume ? formatVolume(market.totalVolume) : '-'}
+                          </span>
+                        </div>
+                        <div className="w-[110px] hidden xl:flex">
+                          <span className="text-sm text-foreground/80">
+                            {market.totalLiquidity ? formatVolume(market.totalLiquidity) : '-'}
+                          </span>
+                        </div>
+                        <div className="w-[90px] lg:w-[100px]" />
+                        <div className="w-[100px] lg:w-[120px]" />
                       </div>
-                    ))}
-                  </div>
+                    ))
+                  ) : (
+                    <div className="px-4 py-3 pl-14 md:pl-16 text-sm text-muted-foreground">
+                      No markets in this group
+                    </div>
+                  )}
                 </div>
               )}
             </div>

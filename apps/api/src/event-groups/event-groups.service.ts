@@ -73,9 +73,10 @@ export class EventGroupsService {
     const [countResult] = await countQuery;
     const totalCount = Number(countResult?.totalCount || 0);
 
-    // For each group, get platform breakdown
-    const groupsWithPlatforms = await Promise.all(
+    // For each group, get platform breakdown and markets
+    const groupsWithPlatformsAndMarkets = await Promise.all(
       groupsWithStats.map(async (group) => {
+        // Get platform counts
         const platformCounts = await this.db
           .select({
             platform: schema.events.platform,
@@ -90,16 +91,41 @@ export class EventGroupsService {
           eventCount: Number(p.count),
         }));
 
+        // Get markets for this group (via events)
+        const markets = await this.db
+          .select({
+            id: schema.markets.id,
+            name: schema.markets.name,
+            platform: schema.markets.platform,
+            totalVolume: schema.markets.totalVolume,
+            totalLiquidity: schema.markets.totalLiquidity,
+          })
+          .from(schema.markets)
+          .innerJoin(schema.events, eq(schema.markets.eventId, schema.events.id))
+          .where(eq(schema.events.eventGroupId, group.id));
+
+        // Calculate aggregated totals
+        let totalVolume = 0;
+        let totalLiquidity = 0;
+        for (const market of markets) {
+          totalVolume += parseFloat(market.totalVolume || '0');
+          totalLiquidity += parseFloat(market.totalLiquidity || '0');
+        }
+
         return {
           ...group,
           eventCount: Number(group.eventCount),
+          marketCount: markets.length,
+          totalVolume: totalVolume.toFixed(2),
+          totalLiquidity: totalLiquidity.toFixed(2),
           platforms,
+          markets,
         };
       })
     );
 
     return {
-      data: groupsWithPlatforms,
+      data: groupsWithPlatformsAndMarkets,
       pagination: {
         total: totalCount,
         limit,

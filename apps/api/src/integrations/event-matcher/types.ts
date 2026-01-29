@@ -45,7 +45,7 @@ export interface MatchResult {
   matched: boolean;
   eventGroupId: string | null;
   confidence: number;
-  action: 'created_group' | 'added_to_group' | 'no_match';
+  action: 'created_group' | 'added_to_group' | 'created_standalone' | 'no_match';
 }
 
 /**
