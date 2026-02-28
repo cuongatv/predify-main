@@ -15,8 +15,9 @@
     "drizzle:push": "drizzle-kit push",
     "drizzle:studio": "drizzle-kit studio",
     "db:seed": "bun run apps/api/src/seed/index.ts",
-    "build:docker": "bun nx run-many -t build:docker --skip-nx-cache",
-    "release": "bun nx release --dockerVersionScheme=production --yes"
+    "build:docker": "bun nx run-many -t docker:build -p api,web --skip-nx-cache",
+    "release": "bun nx release --dockerVersionScheme=production --yes",
+    "migrate:nx": "bun nx migrate latest"
   },
   "private": true,
   "dependencies": {
