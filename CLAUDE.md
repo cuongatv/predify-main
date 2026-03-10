@@ -40,6 +40,7 @@ predify/
 ## Design Principles
 
 **Mobile-First Development** 🎯
+
 - All development starts with mobile layouts (320px-768px)
 - Progressive enhancement for tablet and desktop
 - Touch-friendly UI elements
@@ -133,27 +134,28 @@ Event (top-level)
 
 **Event** - Top-level entity representing a question (e.g., "Who will win the 2024 election?")
 
-| Field     | Type     | Description                                      |
-| --------- | -------- | ------------------------------------------------ |
-| `id`      | string   | Unique identifier                                |
-| `slug`    | string   | URL-friendly identifier                          |
-| `title`   | string   | Event question/description                       |
-| `active`  | boolean  | Live status                                      |
-| `closed`  | boolean  | Resolution status                                |
-| `tags`    | array    | Category objects with `id`, `label`, and `slug`  |
-| `markets` | array    | Array of market objects                          |
+| Field     | Type    | Description                                     |
+| --------- | ------- | ----------------------------------------------- |
+| `id`      | string  | Unique identifier                               |
+| `slug`    | string  | URL-friendly identifier                         |
+| `title`   | string  | Event question/description                      |
+| `active`  | boolean | Live status                                     |
+| `closed`  | boolean | Resolution status                               |
+| `tags`    | array   | Category objects with `id`, `label`, and `slug` |
+| `markets` | array   | Array of market objects                         |
 
 **Market** - Individual tradable outcome within an event
 
-| Field           | Type   | Description                                    |
-| --------------- | ------ | ---------------------------------------------- |
-| `id`            | string | Unique market identifier                       |
-| `question`      | string | Market description                             |
-| `clobTokenIds`  | array  | Token identifiers for trading                  |
-| `outcomes`      | array  | Outcome labels (e.g., `["Yes", "No"]`)         |
-| `outcomePrices` | array  | Price strings representing probabilities       |
+| Field           | Type   | Description                              |
+| --------------- | ------ | ---------------------------------------- |
+| `id`            | string | Unique market identifier                 |
+| `question`      | string | Market description                       |
+| `clobTokenIds`  | array  | Token identifiers for trading            |
+| `outcomes`      | array  | Outcome labels (e.g., `["Yes", "No"]`)   |
+| `outcomePrices` | array  | Price strings representing probabilities |
 
 **Key Relationship**: `outcomes` and `outcomePrices` arrays are positionally aligned:
+
 - Index 0: "Yes" → 0.20 (20% probability)
 - Index 1: "No" → 0.80 (80% probability)
 
@@ -169,14 +171,14 @@ Event (top-level)
 GET /events
 ```
 
-| Parameter    | Type    | Description                              |
-| ------------ | ------- | ---------------------------------------- |
-| `order`      | string  | Sort field (e.g., `id`)                  |
-| `ascending`  | boolean | Sort direction (`false` = newest first)  |
-| `closed`     | boolean | Filter active/inactive events            |
-| `limit`      | number  | Results per page (recommended: 50)       |
-| `offset`     | number  | Pagination offset                        |
-| `tag_id`     | string  | Filter by category tag                   |
+| Parameter   | Type    | Description                             |
+| ----------- | ------- | --------------------------------------- |
+| `order`     | string  | Sort field (e.g., `id`)                 |
+| `ascending` | boolean | Sort direction (`false` = newest first) |
+| `closed`    | boolean | Filter active/inactive events           |
+| `limit`     | number  | Results per page (recommended: 50)      |
+| `offset`    | number  | Pagination offset                       |
+| `tag_id`    | string  | Filter by category tag                  |
 
 #### List Markets
 
@@ -184,14 +186,14 @@ GET /events
 GET /markets
 ```
 
-| Parameter        | Type    | Description                          |
-| ---------------- | ------- | ------------------------------------ |
-| `tag_id`         | string  | Filter by tag identifier             |
-| `closed`         | boolean | Include/exclude closed markets       |
-| `limit`          | number  | Results per page                     |
-| `offset`         | number  | Pagination offset                    |
-| `related_tags`   | boolean | Include related tag markets          |
-| `exclude_tag_id` | string  | Exclude specific tags                |
+| Parameter        | Type    | Description                    |
+| ---------------- | ------- | ------------------------------ |
+| `tag_id`         | string  | Filter by tag identifier       |
+| `closed`         | boolean | Include/exclude closed markets |
+| `limit`          | number  | Results per page               |
+| `offset`         | number  | Pagination offset              |
+| `related_tags`   | boolean | Include related tag markets    |
+| `exclude_tag_id` | string  | Exclude specific tags          |
 
 #### Single Resource Lookup
 
@@ -226,12 +228,12 @@ Page 3: ?limit=50&offset=100
 
 Key terms from the Kalshi exchange:
 
-| Term       | Definition                                                                                                       |
-| ---------- | ---------------------------------------------------------------------------------------------------------------- |
-| **Series** | A collection of related events. Events examine similar data across distinct, non-overlapping time periods.       |
-| **Event**  | A collection of markets and the basic unit that members interact with. Primary organizational unit for trading.  |
+| Term       | Definition                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Series** | A collection of related events. Events examine similar data across distinct, non-overlapping time periods.         |
+| **Event**  | A collection of markets and the basic unit that members interact with. Primary organizational unit for trading.    |
 | **Market** | A single binary market. Low-level object representing a specific tradable outcome (e.g., Trump wins, Harris wins). |
-| **Ticker** | Unique identifier for markets, events, and series. Found in "Timeline and Payout" dropdown on market pages.      |
+| **Ticker** | Unique identifier for markets, events, and series. Found in "Timeline and Payout" dropdown on market pages.        |
 
 **Hierarchy**:
 
@@ -353,6 +355,7 @@ apps/api/src/
 See `drizzle/schema.ts` for the full schema.
 
 Key tables:
+
 - `markets` - Prediction market data
 - `contracts` - Individual prediction contracts
 - `prices` - Historical price data
@@ -397,3 +400,27 @@ KALSHI_API_URL=https://api.kalshi.com
 - **Figma Design**: https://www.figma.com/design/OI9tVE899RnmzgbVz2QY3Q/predify?node-id=0-1&t=yDYiE1mVjSrbNKl2-1
 - **Polymarket API**: https://docs.polymarket.com/quickstart/overview
 - **Kalshi API**: https://docs.kalshi.com/welcome
+
+<!-- nx configuration start-->
+<!-- Leave the start & end comments to automatically receive updates. -->
+
+## General Guidelines for working with Nx
+
+- For navigating/exploring the workspace, invoke the `nx-workspace` skill first - it has patterns for querying projects, targets, and dependencies
+- When running tasks (for example build, lint, test, e2e, etc.), always prefer running the task through `nx` (i.e. `nx run`, `nx run-many`, `nx affected`) instead of using the underlying tooling directly
+- Prefix nx commands with the workspace's package manager (e.g., `pnpm nx build`, `npm exec nx test`) - avoids using globally installed CLI
+- You have access to the Nx MCP server and its tools, use them to help the user
+- For Nx plugin best practices, check `node_modules/@nx/<plugin>/PLUGIN.md`. Not all plugins have this file - proceed without it if unavailable.
+- NEVER guess CLI flags - always check nx_docs or `--help` first when unsure
+
+## Scaffolding & Generators
+
+- For scaffolding tasks (creating apps, libs, project structure, setup), ALWAYS invoke the `nx-generate` skill FIRST before exploring or calling MCP tools
+
+## When to use nx_docs
+
+- USE for: advanced config options, unfamiliar flags, migration guides, plugin configuration, edge cases
+- DON'T USE for: basic generator syntax (`nx g @nx/react:app`), standard commands, things you already know
+- The `nx-generate` skill handles generator discovery internally - don't call nx_docs just to look up generator syntax
+
+<!-- nx configuration end-->

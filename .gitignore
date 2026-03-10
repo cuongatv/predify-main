@@ -54,3 +54,5 @@ out
 next-env.d.ts
 
 .claude
+
+.nx/polygraph
