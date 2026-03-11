@@ -23,7 +23,7 @@ export class EventGroupsService {
     if (category) conditions.push(eq(schema.eventGroups.category, category));
     if (platform && platform !== 'all') conditions.push(eq(schema.events.platform, platform));
     if (status && status !== 'all') conditions.push(eq(schema.markets.status, status));
-    if (status === 'active') conditions.push(or(isNull(schema.events.endDate), gt(schema.events.endDate, sql`now()`)));
+    if (status === 'active') conditions.push(or(isNull(schema.events.endDate), gt(schema.events.endDate, sql`now()`))!);
     if (search) conditions.push(ilike(schema.eventGroups.name, `%${search}%`));
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;

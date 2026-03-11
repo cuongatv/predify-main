@@ -38,11 +38,6 @@ const statusLabels: Record<MarketStatus, string> = {
   closed: 'Closed',
 };
 
-const volumePeriodLabels: Record<VolumePeriod, string> = {
-  '24h': '24h',
-  '1w': '1 Week',
-  '1m': '1 Month',
-};
 
 export function MarketFilters({ className }: MarketFiltersProps) {
   const {
