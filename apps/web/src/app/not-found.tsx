@@ -10,7 +10,7 @@ export default function NotFound() {
         The page you&apos;re looking for doesn&apos;t exist.
       </p>
       <Button asChild className="mt-6">
-        <Link href="/markets">Go to Markets</Link>
+        <Link href="/home">Go to Markets</Link>
       </Button>
     </div>
   );

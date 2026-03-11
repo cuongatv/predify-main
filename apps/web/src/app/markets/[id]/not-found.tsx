@@ -15,7 +15,7 @@ export default function MarketNotFound() {
             removed.
           </p>
           <Button asChild>
-            <Link href="/markets">Back to Markets</Link>
+            <Link href="/home">Back to Markets</Link>
           </Button>
         </div>
       </main>

@@ -8,6 +8,13 @@ import { ListEventGroupsDto } from './dto/list-event-groups.dto';
 export class EventGroupsController {
   constructor(private readonly eventGroupsService: EventGroupsService) {}
 
+  @Get('categories')
+  @ApiOperation({ summary: 'Get distinct event group categories' })
+  @ApiResponse({ status: 200, description: 'List of category strings' })
+  getCategories() {
+    return this.eventGroupsService.getCategories();
+  }
+
   @Get()
   @ApiOperation({ summary: 'List all event groups with pagination' })
   @ApiResponse({ status: 200, description: 'Paginated list of event groups' })

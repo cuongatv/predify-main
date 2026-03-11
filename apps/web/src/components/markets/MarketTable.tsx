@@ -21,7 +21,6 @@ interface MarketTableProps {
 const columns = [
   { key: 'expand', label: '', sortable: false, width: 'w-10 md:w-8', hidden: '' },
   { key: 'name', label: 'Market', sortable: true, width: 'flex-1 min-w-[180px]', hidden: '' },
-  { key: 'platform', label: 'Source', sortable: false, width: 'w-[100px] lg:w-[140px]', hidden: '' },
   { key: 'volume', label: 'Volume', sortable: true, width: 'w-[100px] lg:w-[110px]', hidden: '' },
   { key: 'openInterest', label: 'Open Interest', sortable: true, width: 'w-[110px]', hidden: 'hidden xl:flex' },
   { key: 'endDate', label: 'Ends', sortable: true, width: 'w-[90px] lg:w-[100px]', hidden: '' },
@@ -165,17 +164,13 @@ export function MarketTable({ markets, isLoading = false }: MarketTableProps) {
                 {/* Market name - clickable link with touch-friendly padding */}
                 <Link
                   href={`/markets/${market.id}`}
-                  className="flex-1 min-w-[180px] py-1"
+                  className="flex-1 min-w-[180px] py-1 flex items-center justify-between gap-2"
                 >
                   <p className="font-medium text-foreground line-clamp-2 text-sm md:text-sm hover:underline">
                     {market.name}
                   </p>
-                </Link>
-
-                {/* Platform */}
-                <div className="w-[100px] lg:w-[140px]">
                   <PlatformBadge platform={market.platform} />
-                </div>
+                </Link>
 
                 {/* Volume */}
                 <div className="w-[100px] lg:w-[110px]">

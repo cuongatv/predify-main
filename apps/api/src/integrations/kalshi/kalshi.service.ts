@@ -414,6 +414,9 @@ export class KalshiService {
       bestAsk: yesAsk, // Use yes_ask as best_ask for Kalshi
       // Aggregated data
       totalVolume,
+      volume24h: market.volume_24h?.toString() || '0',
+      volume1w: '0',
+      volume1m: '0',
       totalLiquidity,
       tags: [],
       metadata: {
@@ -422,7 +425,6 @@ export class KalshiService {
         floor_strike: market.floor_strike,
         cap_strike: market.cap_strike,
         open_interest: market.open_interest,
-        volume_24h: market.volume_24h,
       },
     };
   }

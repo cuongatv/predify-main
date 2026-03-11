@@ -9,8 +9,8 @@ export const ListEventGroupsSchema = z.object({
   limit: z.coerce.number().int().min(1).max(1000).default(20),
   offset: z.coerce.number().int().min(0).default(0),
   sort: z
-    .enum(['volume', 'createdAt', 'name', 'openInterest', 'endDate'])
-    .default('volume'),
+    .enum(['volume', 'volume24h', 'volume1w', 'volume1m', 'createdAt', 'name', 'openInterest', 'endDate'])
+    .default('volume24h'),
   order: z.enum(['asc', 'desc']).default('desc'),
 });
 

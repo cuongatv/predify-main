@@ -166,6 +166,9 @@ export const markets = pgTable(
     totalVolume: decimal('total_volume', { precision: 20, scale: 2 }).default(
       '0'
     ),
+    volume24h: decimal('volume_24h', { precision: 20, scale: 2 }).default('0'),
+    volume1w: decimal('volume_1w', { precision: 20, scale: 2 }).default('0'),
+    volume1m: decimal('volume_1m', { precision: 20, scale: 2 }).default('0'),
     totalLiquidity: decimal('total_liquidity', {
       precision: 20,
       scale: 2,

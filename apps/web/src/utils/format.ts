@@ -75,6 +75,45 @@ export function formatDate(
 }
 
 /**
+ * Format time remaining as a countdown (e.g. "3h", "2mo", "9+ yr")
+ * @param date - The target date
+ */
+export function formatCountdown(date: string | Date): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  if (isNaN(d.getTime())) return '-';
+
+  const diffMs = d.getTime() - Date.now();
+  if (diffMs <= 0) return 'Ended';
+
+  const diffMin = Math.floor(diffMs / 60_000);
+  const diffHours = Math.floor(diffMs / 3_600_000);
+  const diffMonths = Math.floor(diffMs / (30 * 24 * 3_600_000));
+  const diffYears = Math.floor(diffMs / (365 * 24 * 3_600_000));
+
+  if (diffYears >= 9) return '9+ yr';
+  if (diffYears >= 1) return `${diffYears}yr`;
+  if (diffMonths >= 1) return `${diffMonths}mo`;
+  if (diffHours >= 1) return `${diffHours}h`;
+  return `${diffMin}min`;
+}
+
+/**
+ * Format a date as a full human-readable datetime string for tooltips
+ */
+export function formatFullDateTime(date: string | Date): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  if (isNaN(d.getTime())) return '-';
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  }).format(d);
+}
+
+/**
  * Format percentage change with + or - sign
  * @param value - The percentage change value
  */

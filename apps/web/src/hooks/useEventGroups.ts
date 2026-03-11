@@ -17,6 +17,9 @@ export interface EventGroupListItemMarket {
   name: string;
   platform: 'polymarket' | 'kalshi';
   totalVolume: string | null;
+  volume24h: string | null;
+  volume1w: string | null;
+  volume1m: string | null;
   totalLiquidity: string | null;
   topOutcome: TopOutcome | null;
 }
@@ -42,6 +45,9 @@ export interface EventGroupListItem {
   eventCount: number;
   marketCount: number;
   totalVolume: string;
+  volume24h: string;
+  volume1w: string;
+  volume1m: string;
   totalLiquidity: string;
   endDate: string | null;
   platforms: PlatformBreakdown[];

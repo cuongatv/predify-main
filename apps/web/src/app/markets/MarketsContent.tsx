@@ -2,11 +2,9 @@
 
 import { useState } from 'react';
 import { useEventGroups } from '@/hooks/useEventGroups';
-import { useMarketStats } from '@/hooks/useMarkets';
 import { useFilterStore } from '@/stores/filter-store';
 import { ErrorState } from '@/components/ui/ErrorState';
 import {
-  StatsCard,
   MarketFilters,
   Pagination,
 } from '@/components/markets';
@@ -16,7 +14,7 @@ const ITEMS_PER_PAGE = 20;
 
 export function MarketsContent() {
   const [page, setPage] = useState(1);
-  const { platform, status, search, sortBy, sortOrder } = useFilterStore();
+  const { platform, status, search, sortBy, sortOrder, category } = useFilterStore();
 
   const offset = (page - 1) * ITEMS_PER_PAGE;
 
@@ -33,9 +31,8 @@ export function MarketsContent() {
     search: search || undefined,
     sort: sortBy,
     order: sortOrder,
+    category: category || undefined,
   });
-
-  const { data: statsData, isLoading: isStatsLoading } = useMarketStats();
 
   const totalPages = eventGroupsData
     ? Math.ceil(eventGroupsData.pagination.total / ITEMS_PER_PAGE)
@@ -62,45 +59,6 @@ export function MarketsContent() {
 
       {/* Main Content */}
       <div className="mx-auto max-w-[1280px] px-4 md:px-6 lg:px-8 py-5 md:py-6 lg:py-8">
-        {/* Stats Cards Section */}
-        <section className="mb-6 md:mb-8 lg:mb-14">
-          <h2 className="text-lg md:text-xl lg:text-2xl font-semibold text-foreground mb-4 md:mb-5 lg:mb-6">
-            Active Markets
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4 lg:gap-6">
-            <StatsCard
-              title="Total Volume"
-              value={statsData?.totalVolume ?? 0}
-              platformData={{
-                polymarket: statsData?.byPlatform.polymarket.volume ?? 0,
-                kalshi: statsData?.byPlatform.kalshi.volume ?? 0,
-              }}
-              isLoading={isStatsLoading}
-              formatAs="currency"
-            />
-            <StatsCard
-              title="Total Markets"
-              value={statsData?.totalMarkets ?? 0}
-              platformData={{
-                polymarket: statsData?.byPlatform.polymarket.markets ?? 0,
-                kalshi: statsData?.byPlatform.kalshi.markets ?? 0,
-              }}
-              isLoading={isStatsLoading}
-              formatAs="number"
-            />
-            <StatsCard
-              title="Total Open Interest"
-              value={statsData?.totalOpenInterest ?? 0}
-              platformData={{
-                polymarket: statsData?.byPlatform.polymarket.openInterest ?? 0,
-                kalshi: statsData?.byPlatform.kalshi.openInterest ?? 0,
-              }}
-              isLoading={isStatsLoading}
-              formatAs="currency"
-            />
-          </div>
-        </section>
-
         {/* All Markets Section */}
         <section>
           <h2 className="text-lg md:text-xl lg:text-2xl font-semibold text-foreground mb-4 md:mb-5 lg:mb-6">

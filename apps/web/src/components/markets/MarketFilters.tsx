@@ -15,7 +15,10 @@ import {
   useFilterStore,
   type Platform,
   type MarketStatus,
+  type VolumePeriod,
+  type SortBy,
 } from '@/stores/filter-store';
+import { useCategories } from '@/hooks/useCategories';
 import { cn } from '@/lib/utils';
 
 interface MarketFiltersProps {
@@ -35,16 +38,40 @@ const statusLabels: Record<MarketStatus, string> = {
   closed: 'Closed',
 };
 
+const volumePeriodLabels: Record<VolumePeriod, string> = {
+  '24h': '24h',
+  '1w': '1 Week',
+  '1m': '1 Month',
+};
+
 export function MarketFilters({ className }: MarketFiltersProps) {
   const {
     platform,
     status,
     search,
+    volumePeriod,
+    category,
     setPlatform,
     setStatus,
     setSearch,
+    setVolumePeriod,
+    setCategory,
+    setSortBy,
     resetFilters,
   } = useFilterStore();
+
+  const { data: categories } = useCategories();
+
+  const PERIOD_SORT_MAP: Record<VolumePeriod, SortBy> = {
+    '24h': 'volume24h',
+    '1w': 'volume1w',
+    '1m': 'volume1m',
+  };
+
+  const handleVolumePeriodChange = (period: VolumePeriod) => {
+    setVolumePeriod(period);
+    setSortBy(PERIOD_SORT_MAP[period]);
+  };
 
   // Get active filter chips
   const activeFilters: { key: string; label: string; onRemove: () => void }[] =
@@ -92,6 +119,21 @@ export function MarketFilters({ className }: MarketFiltersProps) {
 
         {/* Filter dropdowns - touch-friendly sizing (min 44px height) */}
         <div className="flex items-center gap-2 md:gap-3 lg:gap-4">
+          {/* Volume period filter */}
+          <Select
+            value={volumePeriod}
+            onValueChange={(value) => handleVolumePeriodChange(value as VolumePeriod)}
+          >
+            <SelectTrigger className="w-[100px] md:w-[110px] h-11 md:h-12 text-base md:text-sm">
+              <SelectValue placeholder="Period" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="24h" className="h-11 md:h-10">24h</SelectItem>
+              <SelectItem value="1w" className="h-11 md:h-10">1 Week</SelectItem>
+              <SelectItem value="1m" className="h-11 md:h-10">1 Month</SelectItem>
+            </SelectContent>
+          </Select>
+
           {/* Status filter */}
           <Select
             value={status}
@@ -135,6 +177,29 @@ export function MarketFilters({ className }: MarketFiltersProps) {
           </Select>
         </div>
       </div>
+
+      {/* Tags row - horizontally scrollable */}
+      {categories && categories.length > 0 && (
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-0.5">
+          <Badge
+            variant={!category ? 'default' : 'outline'}
+            className="shrink-0 cursor-pointer text-xs h-7 px-3"
+            onClick={() => setCategory(null)}
+          >
+            All
+          </Badge>
+          {categories.map((cat) => (
+            <Badge
+              key={cat}
+              variant={category === cat ? 'default' : 'outline'}
+              className="shrink-0 cursor-pointer text-xs h-7 px-3 whitespace-nowrap"
+              onClick={() => setCategory(category === cat ? null : cat)}
+            >
+              {cat}
+            </Badge>
+          ))}
+        </div>
+      )}
 
       {/* Active filter chips */}
       {activeFilters.length > 0 && (

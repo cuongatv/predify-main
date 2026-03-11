@@ -368,6 +368,9 @@ export class PolymarketService {
       bestAsk: market.bestAsk || null,
       // Aggregated data
       totalVolume: String(market.volumeNum || market.volume || '0'),
+      volume24h: String(market.volume24hr || '0'),
+      volume1w: String(market.volume1wk || '0'),
+      volume1m: String(market.volume1mo || '0'),
       totalLiquidity: String(market.liquidityNum || market.liquidity || '0'),
       tags: [],
       metadata: {

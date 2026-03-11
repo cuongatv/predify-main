@@ -3,6 +3,7 @@ import { HttpModule } from '@nestjs/axios';
 import { ConfigModule } from '@nestjs/config';
 import { PolymarketService } from './polymarket.service';
 import { PolymarketApiService } from './polymarket-api.service';
+import { PolymarketWsService } from './polymarket-ws.service';
 
 @Module({
   imports: [
@@ -12,7 +13,7 @@ import { PolymarketApiService } from './polymarket-api.service';
     }),
     ConfigModule,
   ],
-  providers: [PolymarketService, PolymarketApiService],
-  exports: [PolymarketService, PolymarketApiService],
+  providers: [PolymarketService, PolymarketApiService, PolymarketWsService],
+  exports: [PolymarketService, PolymarketApiService, PolymarketWsService],
 })
 export class PolymarketModule {}

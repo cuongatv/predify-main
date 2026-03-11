@@ -1,7 +1,7 @@
 import { Injectable, Inject, NotFoundException } from '@nestjs/common';
 import { DATABASE_CONNECTION } from '../database';
 import { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { eq, desc, asc, count, sql, SQL, and, ilike } from 'drizzle-orm';
+import { eq, desc, asc, count, sql, SQL, and, ilike, isNotNull, isNull, gt, or } from 'drizzle-orm';
 import * as schema from '../database/schema';
 import { ListEventGroupsInput } from './dto/list-event-groups.dto';
 
@@ -23,6 +23,7 @@ export class EventGroupsService {
     if (category) conditions.push(eq(schema.eventGroups.category, category));
     if (platform && platform !== 'all') conditions.push(eq(schema.events.platform, platform));
     if (status && status !== 'all') conditions.push(eq(schema.markets.status, status));
+    if (status === 'active') conditions.push(or(isNull(schema.events.endDate), gt(schema.events.endDate, sql`now()`)));
     if (search) conditions.push(ilike(schema.eventGroups.name, `%${search}%`));
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -31,6 +32,9 @@ export class EventGroupsService {
 
     // Aggregate volume, liquidity, and end date from markets via events
     const totalVolumeSql = sql<string>`coalesce(sum(${schema.markets.totalVolume}), 0)`;
+    const volume24hSql = sql<string>`coalesce(sum(${schema.markets.volume24h}), 0)`;
+    const volume1wSql = sql<string>`coalesce(sum(${schema.markets.volume1w}), 0)`;
+    const volume1mSql = sql<string>`coalesce(sum(${schema.markets.volume1m}), 0)`;
     const totalLiquiditySql = sql<string>`coalesce(sum(${schema.markets.totalLiquidity}), 0)`;
     const maxEndDateSql = sql<string>`max(${schema.events.endDate})`;
 
@@ -50,6 +54,7 @@ export class EventGroupsService {
         eventCount: count(schema.events.id),
         totalVolumeAgg: totalVolumeSql.as('total_volume_agg'),
         totalLiquidityAgg: totalLiquiditySql.as('total_liquidity_agg'),
+        endDate: maxEndDateSql.as('end_date'),
       })
       .from(schema.eventGroups)
       .leftJoin(
@@ -59,7 +64,7 @@ export class EventGroupsService {
       .leftJoin(schema.markets, eq(schema.events.id, schema.markets.eventId))
       .where(whereClause)
       .groupBy(schema.eventGroups.id)
-      .orderBy(orderFn(this.getSortColumn(sort, totalVolumeSql, totalLiquiditySql, maxEndDateSql)))
+      .orderBy(orderFn(this.getSortColumn(sort, totalVolumeSql, volume24hSql, volume1wSql, volume1mSql, totalLiquiditySql, maxEndDateSql)))
       .limit(limit)
       .offset(offset);
 
@@ -102,6 +107,9 @@ export class EventGroupsService {
             name: schema.markets.name,
             platform: schema.markets.platform,
             totalVolume: schema.markets.totalVolume,
+            volume24h: schema.markets.volume24h,
+            volume1w: schema.markets.volume1w,
+            volume1m: schema.markets.volume1m,
             totalLiquidity: schema.markets.totalLiquidity,
             outcomes: schema.markets.outcomes,
             outcomePrices: schema.markets.outcomePrices,
@@ -117,9 +125,15 @@ export class EventGroupsService {
 
         // Calculate aggregated totals
         let totalVolume = 0;
+        let totalVolume24h = 0;
+        let totalVolume1w = 0;
+        let totalVolume1m = 0;
         let totalLiquidity = 0;
         for (const market of markets) {
           totalVolume += parseFloat(market.totalVolume || '0');
+          totalVolume24h += parseFloat(market.volume24h || '0');
+          totalVolume1w += parseFloat(market.volume1w || '0');
+          totalVolume1m += parseFloat(market.volume1m || '0');
           totalLiquidity += parseFloat(market.totalLiquidity || '0');
         }
 
@@ -134,7 +148,11 @@ export class EventGroupsService {
           eventCount: Number(group.eventCount),
           marketCount: markets.length,
           totalVolume: totalVolume.toFixed(2),
+          volume24h: totalVolume24h.toFixed(2),
+          volume1w: totalVolume1w.toFixed(2),
+          volume1m: totalVolume1m.toFixed(2),
           totalLiquidity: totalLiquidity.toFixed(2),
+          endDate: group.endDate ?? null,
           platforms,
           markets: marketsWithOutcome,
         };
@@ -430,10 +448,16 @@ export class EventGroupsService {
   /**
    * Get sort column
    */
-  private getSortColumn(sort: string, totalVolumeAgg?: SQL, totalLiquidityAgg?: SQL, maxEndDateAgg?: SQL) {
+  private getSortColumn(sort: string, totalVolumeAgg?: SQL, volume24hAgg?: SQL, volume1wAgg?: SQL, volume1mAgg?: SQL, totalLiquidityAgg?: SQL, maxEndDateAgg?: SQL) {
     switch (sort) {
       case 'volume':
         return totalVolumeAgg ?? schema.eventGroups.createdAt;
+      case 'volume24h':
+        return volume24hAgg ?? schema.eventGroups.createdAt;
+      case 'volume1w':
+        return volume1wAgg ?? schema.eventGroups.createdAt;
+      case 'volume1m':
+        return volume1mAgg ?? schema.eventGroups.createdAt;
       case 'openInterest':
         return totalLiquidityAgg ?? schema.eventGroups.createdAt;
       case 'endDate':
@@ -444,6 +468,26 @@ export class EventGroupsService {
       default:
         return schema.eventGroups.createdAt;
     }
+  }
+
+  /**
+   * Get distinct categories
+   */
+  async getCategories(): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ category: schema.eventGroups.category })
+      .from(schema.eventGroups)
+      .innerJoin(schema.events, eq(schema.events.eventGroupId, schema.eventGroups.id))
+      .innerJoin(schema.markets, eq(schema.markets.eventId, schema.events.id))
+      .where(
+        and(
+          isNotNull(schema.eventGroups.category),
+          eq(schema.markets.status, 'active'),
+          or(isNull(schema.events.endDate), gt(schema.events.endDate, sql`now()`))
+        )
+      )
+      .orderBy(schema.eventGroups.category);
+    return rows.map((r) => r.category!).filter(Boolean);
   }
 
   /**

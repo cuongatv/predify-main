@@ -6,8 +6,9 @@ import { ArrowUpDown, ChevronUp, ChevronDown, Plus, Minus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatVolume, formatDate } from '@/utils/format';
-import { useFilterStore, type SortBy, type SortOrder } from '@/stores/filter-store';
+import { PlatformBadge } from './PlatformLogo';
+import { formatVolume, formatCountdown, formatFullDateTime } from '@/utils/format';
+import { useFilterStore, type SortBy, type SortOrder, type VolumePeriod } from '@/stores/filter-store';
 import { cn } from '@/lib/utils';
 import { OutcomeRatioBar } from './OutcomeRatioBar';
 import type { EventGroupListItem } from '@/hooks/useEventGroups';
@@ -17,23 +18,37 @@ interface EventGroupTableProps {
   isLoading?: boolean;
 }
 
-const columns = [
+const VOLUME_PERIOD_LABELS: Record<VolumePeriod, string> = {
+  '24h': '24h',
+  '1w': '1W',
+  '1m': '1M',
+};
+
+const VOLUME_PERIOD_SORT_KEY: Record<VolumePeriod, SortBy> = {
+  '24h': 'volume24h',
+  '1w': 'volume1w',
+  '1m': 'volume1m',
+};
+
+const BASE_COLUMNS = [
   { key: 'expand', label: '', sortable: false, width: 'w-10 md:w-8', hidden: '' },
   { key: 'name', label: 'Market', sortable: true, width: 'flex-1 min-w-[180px]', hidden: '' },
-  { key: 'platforms', label: 'Source', sortable: false, width: 'w-[120px] lg:w-[160px]', hidden: '' },
+  { key: 'timeVolume', label: '24h', sortable: true, width: 'w-[100px] lg:w-[110px]', hidden: '' },
   { key: 'volume', label: 'Volume', sortable: true, width: 'w-[100px] lg:w-[110px]', hidden: '' },
-  { key: 'openInterest', label: 'Open Interest', sortable: true, width: 'w-[120px]', hidden: 'hidden xl:flex' },
+  { key: 'openInterest', label: 'Liquidity', sortable: true, width: 'w-[110px]', hidden: 'hidden lg:flex' },
   { key: 'endDate', label: 'Ends', sortable: true, width: 'w-[90px] lg:w-[100px]', hidden: '' },
   { key: 'category', label: 'Tags', sortable: false, width: 'w-[100px] lg:w-[120px]', hidden: '' },
 ] as const;
 
 function SortButton({
   column,
+  label,
   currentSort,
   currentOrder,
   onSort,
 }: {
   column: string;
+  label: string;
   currentSort: SortBy;
   currentOrder: SortOrder;
   onSort: (sortBy: SortBy) => void;
@@ -47,7 +62,7 @@ function SortButton({
       className="h-auto p-0 font-medium hover:bg-transparent"
       onClick={() => onSort(column as SortBy)}
     >
-      <span>{columns.find((c) => c.key === column)?.label}</span>
+      <span>{label}</span>
       {isActive ? (
         currentOrder === 'asc' ? (
           <ChevronUp className="ml-1 h-4 w-4" />
@@ -100,8 +115,17 @@ export function EventGroupTable({
   eventGroups,
   isLoading = false,
 }: EventGroupTableProps) {
-  const { sortBy, sortOrder, setSortBy, setSortOrder } = useFilterStore();
+  const { sortBy, sortOrder, setSortBy, setSortOrder, volumePeriod } = useFilterStore();
   const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  // Dynamic column label and sort key based on selected period
+  const timeVolumeLabel = VOLUME_PERIOD_LABELS[volumePeriod];
+  const timeVolumeSortKey = VOLUME_PERIOD_SORT_KEY[volumePeriod];
+  const columns = BASE_COLUMNS.map((col) =>
+    col.key === 'timeVolume'
+      ? { ...col, label: timeVolumeLabel, key: timeVolumeSortKey }
+      : col
+  );
 
   const handleSort = (column: SortBy) => {
     if (sortBy === column) {
@@ -164,6 +188,7 @@ export function EventGroupTable({
               {col.sortable ? (
                 <SortButton
                   column={col.key}
+                  label={col.label}
                   currentSort={sortBy}
                   currentOrder={sortOrder}
                   onSort={handleSort}
@@ -200,16 +225,19 @@ export function EventGroupTable({
                 {/* Market name */}
                 <Link
                   href={`/markets/${group.id}`}
-                  className="flex-1 min-w-[180px] py-1"
+                  className="flex-1 min-w-[180px] py-1 flex items-center justify-between gap-2"
                 >
                   <p className="font-medium text-foreground line-clamp-2 text-sm md:text-sm hover:underline">
                     {group.name}
                   </p>
+                  <PlatformBadges platforms={group.platforms} />
                 </Link>
 
-                {/* Platforms */}
-                <div className="w-[120px] lg:w-[160px]">
-                  <PlatformBadges platforms={group.platforms} />
+                {/* Time Volume */}
+                <div className="w-[100px] lg:w-[110px]">
+                  <span className="text-sm text-foreground">
+                    {formatVolume(volumePeriod === '1w' ? group.volume1w : volumePeriod === '1m' ? group.volume1m : group.volume24h)}
+                  </span>
                 </div>
 
                 {/* Volume */}
@@ -219,8 +247,8 @@ export function EventGroupTable({
                   </span>
                 </div>
 
-                {/* Open Interest */}
-                <div className="w-[110px] hidden xl:flex">
+                {/* Liquidity */}
+                <div className="w-[110px] hidden lg:flex">
                   <span className="text-sm text-foreground">
                     {formatVolume(group.totalLiquidity)}
                   </span>
@@ -228,9 +256,16 @@ export function EventGroupTable({
 
                 {/* End date */}
                 <div className="w-[90px] lg:w-[100px]">
-                  <span className="text-sm text-muted-foreground">
-                    {group.endDate ? formatDate(group.endDate, 'short') : '-'}
-                  </span>
+                  {group.endDate ? (
+                    <span
+                      className="text-sm text-muted-foreground cursor-default"
+                      title={formatFullDateTime(group.endDate)}
+                    >
+                      {formatCountdown(group.endDate)}
+                    </span>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">-</span>
+                  )}
                 </div>
 
                 {/* Category/Tags */}
@@ -253,8 +288,9 @@ export function EventGroupTable({
                         key={market.id}
                         className="flex items-center gap-2 lg:gap-4 px-3 md:px-4 py-2 pl-14 md:pl-16 border-t border-border/50 min-w-fit hover:bg-muted/30 transition-colors"
                       >
-                        <div className="flex-1 min-w-[180px]">
+                        <div className="flex-1 min-w-[180px] flex items-center justify-between gap-2">
                           <span className="text-sm text-foreground/80">{market.name}</span>
+                          <PlatformBadge platform={market.platform} />
                         </div>
                         <div className="w-[190px]">
                           {market.topOutcome ? (
@@ -263,24 +299,20 @@ export function EventGroupTable({
                             <span className="text-xs text-muted-foreground">-</span>
                           )}
                         </div>
-                        <div className="w-[120px] lg:w-[160px]">
-                          <Badge
-                            variant="secondary"
-                            className={
-                              market.platform === 'polymarket'
-                                ? 'bg-polymarket/10 text-polymarket border-0 text-xs'
-                                : 'bg-kalshi/10 text-kalshi border-0 text-xs'
-                            }
-                          >
-                            {market.platform === 'polymarket' ? 'Polymarket' : 'Kalshi'}
-                          </Badge>
+                        <div className="w-[100px] lg:w-[110px]">
+                          <span className="text-sm text-foreground/80">
+                            {(() => {
+                              const v = volumePeriod === '1w' ? market.volume1w : volumePeriod === '1m' ? market.volume1m : market.volume24h;
+                              return v ? formatVolume(v) : '-';
+                            })()}
+                          </span>
                         </div>
                         <div className="w-[100px] lg:w-[110px]">
                           <span className="text-sm text-foreground/80">
                             {market.totalVolume ? formatVolume(market.totalVolume) : '-'}
                           </span>
                         </div>
-                        <div className="w-[110px] hidden xl:flex">
+                        <div className="w-[110px] hidden lg:flex">
                           <span className="text-sm text-foreground/80">
                             {market.totalLiquidity ? formatVolume(market.totalLiquidity) : '-'}
                           </span>
