@@ -20,9 +20,9 @@ interface EventGroupTableProps {
 }
 
 const VOLUME_PERIOD_LABELS: Record<VolumePeriod, string> = {
-  '24h': '24h',
-  '1w': '1W',
-  '1m': '1M',
+  '24h': 'Vol 24h',
+  '1w': 'Vol 1W',
+  '1m': 'Vol 1M',
 };
 
 const VOLUME_PERIOD_SORT_KEY: Record<VolumePeriod, SortBy> = {
@@ -93,7 +93,7 @@ export function EventGroupTable({
   eventGroups,
   isLoading = false,
 }: EventGroupTableProps) {
-  const { sortBy, sortOrder, setSortBy, setSortOrder, volumePeriod } = useFilterStore();
+  const { sortBy, sortOrder, setSortBy, setSortOrder, volumePeriod, category, setCategory } = useFilterStore();
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   // Dynamic column label and sort key based on selected period
@@ -261,7 +261,14 @@ export function EventGroupTable({
                 {/* Category/Tags */}
                 <div className="w-[100px] lg:w-[120px]">
                   {group.category && (
-                    <Badge variant="outline" className="text-xs">
+                    <Badge
+                      variant="outline"
+                      className={cn('text-xs cursor-pointer', category === group.category && 'bg-accent')}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCategory(category === group.category ? null : group.category);
+                      }}
+                    >
                       {group.category}
                     </Badge>
                   )}
@@ -284,8 +291,8 @@ export function EventGroupTable({
                               <Image
                                 src={market.icon}
                                 alt=""
-                                width={16}
-                                height={16}
+                                width={20}
+                                height={20}
                                 className="rounded-sm shrink-0 object-cover"
                                 onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                               />

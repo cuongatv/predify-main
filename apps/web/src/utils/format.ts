@@ -87,12 +87,14 @@ export function formatCountdown(date: string | Date): string {
 
   const diffMin = Math.floor(diffMs / 60_000);
   const diffHours = Math.floor(diffMs / 3_600_000);
+  const diffDays = Math.floor(diffMs / (24 * 3_600_000));
   const diffMonths = Math.floor(diffMs / (30 * 24 * 3_600_000));
   const diffYears = Math.floor(diffMs / (365 * 24 * 3_600_000));
 
   if (diffYears >= 9) return '9+ yr';
   if (diffYears >= 1) return `${diffYears}yr`;
   if (diffMonths >= 1) return `${diffMonths}mo`;
+  if (diffDays >= 1) return `${diffDays}d`;
   if (diffHours >= 1) return `${diffHours}h`;
   return `${diffMin}min`;
 }

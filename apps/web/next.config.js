@@ -10,7 +10,14 @@ const nextConfig = {
   // Use this to set Nx-specific options
   // See: https://nx.dev/recipes/next/next-config-setup
   nx: {},
-  output: 'standalone'
+  output: 'standalone',
+  images: {
+    remotePatterns: [
+      { protocol: 'https', hostname: 'polymarket-upload.s3.us-east-2.amazonaws.com' },
+      { protocol: 'https', hostname: '**.polymarket.com' },
+      { protocol: 'https', hostname: '**.kalshi.com' },
+    ],
+  },
 };
 
 const plugins = [

@@ -23,9 +23,13 @@ export class EventGroupsService {
     if (category) conditions.push(eq(schema.eventGroups.category, category));
     if (platform && platform !== 'all') conditions.push(eq(schema.events.platform, platform));
     if (status && status !== 'all') conditions.push(eq(schema.markets.status, status));
-    if (status === 'active') conditions.push(or(isNull(schema.events.endDate), gt(schema.events.endDate, sql`now()`))!);
+    if (status === 'active') {
+      conditions.push(or(isNull(schema.events.endDate), gt(schema.events.endDate, sql`now()`))!);
+      conditions.push(sql`${schema.markets.status} != 'closed'`);
+    }
     if (search) conditions.push(ilike(schema.eventGroups.name, `%${search}%`));
 
+    conditions.push(or(gt(schema.markets.totalVolume, '0'), gt(schema.markets.totalLiquidity, '0'))!);
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
     const orderFn = order === 'desc' ? desc : asc;
