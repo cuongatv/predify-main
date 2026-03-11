@@ -326,6 +326,7 @@ export class KalshiService {
       eventTicker: event.event_ticker,
       seriesTicker: event.series_ticker,
       mutuallyExclusive: event.mutually_exclusive ?? null,
+      icon: null,
       metadata: {},
       markets,
     };
@@ -418,6 +419,7 @@ export class KalshiService {
       volume1w: '0',
       volume1m: '0',
       totalLiquidity,
+      icon: null,
       tags: [],
       metadata: {
         event_ticker: market.event_ticker,

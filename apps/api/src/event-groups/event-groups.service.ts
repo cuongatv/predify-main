@@ -55,6 +55,7 @@ export class EventGroupsService {
         totalVolumeAgg: totalVolumeSql.as('total_volume_agg'),
         totalLiquidityAgg: totalLiquiditySql.as('total_liquidity_agg'),
         endDate: maxEndDateSql.as('end_date'),
+        icon: sql<string>`(SELECT icon FROM events WHERE event_group_id = ${schema.eventGroups.id} AND icon IS NOT NULL LIMIT 1)`.as('icon'),
       })
       .from(schema.eventGroups)
       .leftJoin(
@@ -111,6 +112,7 @@ export class EventGroupsService {
             volume1w: schema.markets.volume1w,
             volume1m: schema.markets.volume1m,
             totalLiquidity: schema.markets.totalLiquidity,
+            icon: schema.markets.icon,
             outcomes: schema.markets.outcomes,
             outcomePrices: schema.markets.outcomePrices,
             yesBid: schema.markets.yesBid,

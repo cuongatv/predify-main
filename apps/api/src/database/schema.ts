@@ -99,6 +99,7 @@ export const events = pgTable(
     eventTicker: varchar('event_ticker', { length: 100 }),
     seriesTicker: varchar('series_ticker', { length: 100 }),
     mutuallyExclusive: boolean('mutually_exclusive'),
+    icon: varchar('icon', { length: 1000 }),
     metadata: jsonb('metadata'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .defaultNow()
@@ -173,6 +174,7 @@ export const markets = pgTable(
       precision: 20,
       scale: 2,
     }).default('0'),
+    icon: varchar('icon', { length: 1000 }),
     tags: jsonb('tags'),
     metadata: jsonb('metadata'),
     createdAt: timestamp('created_at', { withTimezone: true })

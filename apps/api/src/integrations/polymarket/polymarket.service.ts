@@ -49,8 +49,9 @@ export class PolymarketService {
       const events = await this.polymarketApiService.listEvents({
         limit,
         offset,
+        active: true,
         closed: false, // Only active events
-        order: 'id',
+        order: 'volume24hr',
         ascending: false, // Newest first
       });
 
@@ -285,6 +286,7 @@ export class PolymarketService {
       eventTicker: null,
       seriesTicker: null,
       mutuallyExclusive: null,
+      icon: event.icon || null,
       metadata: {
         tags: event.tags?.map((t) => t.label).filter(Boolean) || [],
         featured: event.featured,
@@ -372,6 +374,7 @@ export class PolymarketService {
       volume1w: String(market.volume1wk || '0'),
       volume1m: String(market.volume1mo || '0'),
       totalLiquidity: String(market.liquidityNum || market.liquidity || '0'),
+      icon: market.image || market.icon || null,
       tags: [],
       metadata: {
         category: market.category,

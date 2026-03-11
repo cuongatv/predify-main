@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowUpDown, ChevronUp, ChevronDown, Plus, Minus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -204,9 +205,21 @@ export function EventGroupTable({
                   href={`/markets/${group.id}`}
                   className="flex-1 min-w-[180px] py-1 flex items-center justify-between gap-2"
                 >
-                  <p className="font-medium text-foreground line-clamp-2 text-sm md:text-sm hover:underline">
-                    {group.name}
-                  </p>
+                  <div className="flex items-center gap-2 min-w-0">
+                    {group.icon && (
+                      <Image
+                        src={group.icon}
+                        alt=""
+                        width={20}
+                        height={20}
+                        className="rounded-sm shrink-0 object-cover"
+                        onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                      />
+                    )}
+                    <p className="font-medium text-foreground line-clamp-2 text-sm md:text-sm hover:underline">
+                      {group.name}
+                    </p>
+                  </div>
                   <PlatformBadges platforms={group.platforms} />
                 </Link>
 
@@ -266,7 +279,19 @@ export function EventGroupTable({
                         className="flex items-center gap-2 lg:gap-4 px-3 md:px-4 py-2 pl-14 md:pl-16 border-t border-border/50 min-w-fit hover:bg-muted/30 transition-colors"
                       >
                         <div className="flex-1 min-w-[180px] flex items-center justify-between gap-2">
-                          <span className="text-sm text-foreground/80">{market.name}</span>
+                          <div className="flex items-center gap-2 min-w-0">
+                            {market.icon && (
+                              <Image
+                                src={market.icon}
+                                alt=""
+                                width={16}
+                                height={16}
+                                className="rounded-sm shrink-0 object-cover"
+                                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                              />
+                            )}
+                            <span className="text-sm text-foreground/80 line-clamp-1">{market.name}</span>
+                          </div>
                           <PlatformBadge platform={market.platform} />
                         </div>
                         <div className="w-[190px]">

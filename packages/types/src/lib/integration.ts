@@ -34,6 +34,7 @@ export interface TransformedEvent {
   eventTicker: string | null;
   seriesTicker: string | null;
   mutuallyExclusive: boolean | null;
+  icon: string | null;
   metadata: Record<string, unknown>;
   markets: TransformedMarket[];
 }
@@ -86,7 +87,11 @@ export interface TransformedMarket {
   bestAsk: number | null;
   // Aggregated data
   totalVolume: string;
+  volume24h: string;
+  volume1w: string;
+  volume1m: string;
   totalLiquidity: string;
+  icon: string | null;
   tags: string[];
   metadata: Record<string, unknown>;
 }

@@ -21,6 +21,7 @@ export interface EventGroupListItemMarket {
   volume1w: string | null;
   volume1m: string | null;
   totalLiquidity: string | null;
+  icon: string | null;
   topOutcome: TopOutcome | null;
 }
 
@@ -50,6 +51,7 @@ export interface EventGroupListItem {
   volume1m: string;
   totalLiquidity: string;
   endDate: string | null;
+  icon: string | null;
   platforms: PlatformBreakdown[];
   markets: EventGroupListItemMarket[];
 }
