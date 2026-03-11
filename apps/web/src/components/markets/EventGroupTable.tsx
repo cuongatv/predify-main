@@ -78,34 +78,11 @@ function SortButton({
 
 function PlatformBadges({ platforms }: { platforms: EventGroupListItem['platforms'] }) {
   const platformNames = platforms.map((p) => p.platform);
-  const hasBothPlatforms =
-    platformNames.includes('polymarket') && platformNames.includes('kalshi');
-
-  if (hasBothPlatforms) {
-    return (
-      <Badge
-        variant="secondary"
-        className="bg-gradient-to-r from-polymarket/10 to-kalshi/10 text-polymarket border-0 text-xs"
-      >
-        Cross-Platform
-      </Badge>
-    );
-  }
 
   return (
-    <div className="flex gap-1">
-      {platforms.map((p) => (
-        <Badge
-          key={p.platform}
-          variant="secondary"
-          className={
-            p.platform === 'polymarket'
-              ? 'bg-polymarket/10 text-polymarket border-0 text-xs'
-              : 'bg-kalshi/10 text-kalshi border-0 text-xs'
-          }
-        >
-          {p.platform === 'polymarket' ? 'Polymarket' : 'Kalshi'}
-        </Badge>
+    <div className="flex items-center gap-1">
+      {((['polymarket', 'kalshi'] as const).filter((pl) => platformNames.includes(pl))).map((pl) => (
+        <PlatformBadge key={pl} platform={pl} />
       ))}
     </div>
   );
