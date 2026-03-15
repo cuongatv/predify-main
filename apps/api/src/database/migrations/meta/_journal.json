@@ -8,6 +8,13 @@
       "when": 1768798650131,
       "tag": "0000_shiny_lenny_balinger",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1742040000000,
+      "tag": "0001_drop_legacy_tables",
+      "breakpoints": true
     }
   ]
 }

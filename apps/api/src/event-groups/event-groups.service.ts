@@ -1,7 +1,7 @@
 import { Injectable, Inject, NotFoundException } from '@nestjs/common';
 import { DATABASE_CONNECTION } from '../database';
 import { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { eq, desc, asc, count, sql, SQL, and, ilike, isNotNull, isNull, gt, or } from 'drizzle-orm';
+import { eq, desc, asc, count, sql, SQL, and, ilike, isNotNull, isNull, gt, or, inArray } from 'drizzle-orm';
 import * as schema from '../database/schema';
 import { ListEventGroupsInput } from './dto/list-event-groups.dto';
 
@@ -87,83 +87,112 @@ export class EventGroupsService {
     const [countResult] = await countBaseQuery;
     const totalCount = Number(countResult?.totalCount || 0);
 
-    // For each group, get platform breakdown and markets
-    const groupsWithPlatformsAndMarkets = await Promise.all(
-      groupsWithStats.map(async (group) => {
-        // Get platform counts
-        const platformCounts = await this.db
-          .select({
-            platform: schema.events.platform,
-            count: count(),
-          })
-          .from(schema.events)
-          .where(eq(schema.events.eventGroupId, group.id))
-          .groupBy(schema.events.platform);
+    // Bulk-fetch platform breakdown and markets for all groups in 2 queries
+    // instead of N*2 queries (N+1 fix)
+    const groupIds = groupsWithStats.map((g) => g.id);
 
-        const platforms = platformCounts.map((p) => ({
-          platform: p.platform,
-          eventCount: Number(p.count),
-        }));
+    const [allPlatformCounts, allMarkets] =
+      groupIds.length > 0
+        ? await Promise.all([
+            // Query 1: platform event counts for all returned groups
+            this.db
+              .select({
+                eventGroupId: schema.events.eventGroupId,
+                platform: schema.events.platform,
+                count: count(),
+              })
+              .from(schema.events)
+              .where(inArray(schema.events.eventGroupId, groupIds))
+              .groupBy(schema.events.eventGroupId, schema.events.platform),
 
-        // Get markets for this group (via events), including outcome data
-        const markets = await this.db
-          .select({
-            id: schema.markets.id,
-            name: schema.markets.name,
-            platform: schema.markets.platform,
-            totalVolume: schema.markets.totalVolume,
-            volume24h: schema.markets.volume24h,
-            volume1w: schema.markets.volume1w,
-            volume1m: schema.markets.volume1m,
-            totalLiquidity: schema.markets.totalLiquidity,
-            icon: schema.markets.icon,
-            outcomes: schema.markets.outcomes,
-            outcomePrices: schema.markets.outcomePrices,
-            yesBid: schema.markets.yesBid,
-            yesAsk: schema.markets.yesAsk,
-            noBid: schema.markets.noBid,
-            noAsk: schema.markets.noAsk,
-          })
-          .from(schema.markets)
-          .innerJoin(schema.events, eq(schema.markets.eventId, schema.events.id))
-          .where(eq(schema.events.eventGroupId, group.id))
-          .orderBy(desc(schema.markets.totalLiquidity));
+            // Query 2: markets for all returned groups
+            this.db
+              .select({
+                eventGroupId: schema.events.eventGroupId,
+                id: schema.markets.id,
+                name: schema.markets.name,
+                platform: schema.markets.platform,
+                totalVolume: schema.markets.totalVolume,
+                volume24h: schema.markets.volume24h,
+                volume1w: schema.markets.volume1w,
+                volume1m: schema.markets.volume1m,
+                totalLiquidity: schema.markets.totalLiquidity,
+                icon: schema.markets.icon,
+                outcomes: schema.markets.outcomes,
+                outcomePrices: schema.markets.outcomePrices,
+                yesBid: schema.markets.yesBid,
+                yesAsk: schema.markets.yesAsk,
+                noBid: schema.markets.noBid,
+                noAsk: schema.markets.noAsk,
+              })
+              .from(schema.markets)
+              .innerJoin(
+                schema.events,
+                eq(schema.markets.eventId, schema.events.id)
+              )
+              .where(inArray(schema.events.eventGroupId, groupIds))
+              .orderBy(desc(schema.markets.totalLiquidity)),
+          ])
+        : [[], []];
 
-        // Calculate aggregated totals
-        let totalVolume = 0;
-        let totalVolume24h = 0;
-        let totalVolume1w = 0;
-        let totalVolume1m = 0;
-        let totalLiquidity = 0;
-        for (const market of markets) {
-          totalVolume += parseFloat(market.totalVolume || '0');
-          totalVolume24h += parseFloat(market.volume24h || '0');
-          totalVolume1w += parseFloat(market.volume1w || '0');
-          totalVolume1m += parseFloat(market.volume1m || '0');
-          totalLiquidity += parseFloat(market.totalLiquidity || '0');
-        }
+    // Index by group ID for O(1) lookup during assembly
+    const platformsByGroup = new Map<
+      string,
+      Array<{ platform: string; eventCount: number }>
+    >();
+    for (const row of allPlatformCounts) {
+      const gid = row.eventGroupId!;
+      if (!platformsByGroup.has(gid)) platformsByGroup.set(gid, []);
+      platformsByGroup
+        .get(gid)!
+        .push({ platform: row.platform, eventCount: Number(row.count) });
+    }
 
-        // Compute topOutcome per market
-        const marketsWithOutcome = markets.map((market) => ({
-          ...market,
-          topOutcome: this.computeTopOutcome([market]),
-        }));
+    type MarketRow = (typeof allMarkets)[number];
+    const marketsByGroup = new Map<string, MarketRow[]>();
+    for (const market of allMarkets) {
+      const gid = market.eventGroupId!;
+      if (!marketsByGroup.has(gid)) marketsByGroup.set(gid, []);
+      marketsByGroup.get(gid)!.push(market);
+    }
 
-        return {
-          ...group,
-          eventCount: Number(group.eventCount),
-          marketCount: markets.length,
-          totalVolume: totalVolume.toFixed(2),
-          volume24h: totalVolume24h.toFixed(2),
-          volume1w: totalVolume1w.toFixed(2),
-          volume1m: totalVolume1m.toFixed(2),
-          totalLiquidity: totalLiquidity.toFixed(2),
-          endDate: group.endDate ?? null,
-          platforms,
-          markets: marketsWithOutcome,
-        };
-      })
-    );
+    // Assemble final response — same shape as before, zero extra queries
+    const groupsWithPlatformsAndMarkets = groupsWithStats.map((group) => {
+      const platforms = platformsByGroup.get(group.id) ?? [];
+      const markets = marketsByGroup.get(group.id) ?? [];
+
+      let totalVolume = 0;
+      let totalVolume24h = 0;
+      let totalVolume1w = 0;
+      let totalVolume1m = 0;
+      let totalLiquidity = 0;
+      for (const market of markets) {
+        totalVolume += parseFloat(market.totalVolume || '0');
+        totalVolume24h += parseFloat(market.volume24h || '0');
+        totalVolume1w += parseFloat(market.volume1w || '0');
+        totalVolume1m += parseFloat(market.volume1m || '0');
+        totalLiquidity += parseFloat(market.totalLiquidity || '0');
+      }
+
+      const marketsWithOutcome = markets.map((market) => ({
+        ...market,
+        topOutcome: this.computeTopOutcome([market]),
+      }));
+
+      return {
+        ...group,
+        eventCount: Number(group.eventCount),
+        marketCount: markets.length,
+        totalVolume: totalVolume.toFixed(2),
+        volume24h: totalVolume24h.toFixed(2),
+        volume1w: totalVolume1w.toFixed(2),
+        volume1m: totalVolume1m.toFixed(2),
+        totalLiquidity: totalLiquidity.toFixed(2),
+        endDate: group.endDate ?? null,
+        platforms,
+        markets: marketsWithOutcome,
+      };
+    });
 
     return {
       data: groupsWithPlatformsAndMarkets,

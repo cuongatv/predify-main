@@ -195,99 +195,6 @@ export const markets = pgTable(
 );
 
 // ============================================================================
-// Contracts table (individual tradeable outcomes) - KEPT FOR NOW (deferred removal)
-// ============================================================================
-export const contracts = pgTable(
-  'contracts',
-  {
-    id: uuid('id').defaultRandom().primaryKey(),
-    marketId: uuid('market_id')
-      .notNull()
-      .references(() => markets.id, { onDelete: 'cascade' }),
-    platform: platformEnum('platform').notNull(),
-    externalId: varchar('external_id', { length: 255 }).notNull(),
-    name: varchar('name', { length: 500 }).notNull(),
-    outcome: varchar('outcome', { length: 100 }),
-    currentPrice: decimal('current_price', { precision: 10, scale: 4 }).default(
-      '0'
-    ),
-    // Kalshi bid/ask prices
-    bidPrice: decimal('bid_price', { precision: 10, scale: 4 }),
-    askPrice: decimal('ask_price', { precision: 10, scale: 4 }),
-    volume: decimal('volume', { precision: 20, scale: 2 }).default('0'),
-    liquidity: decimal('liquidity', { precision: 20, scale: 2 }).default('0'),
-    // Polymarket-specific
-    tokenId: varchar('token_id', { length: 255 }),
-    clobTokenId: varchar('clob_token_id', { length: 255 }),
-    // Resolution
-    isWinner: boolean('is_winner'),
-    metadata: jsonb('metadata'),
-    createdAt: timestamp('created_at', { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => [
-    index('contracts_market_id_idx').on(table.marketId),
-    index('contracts_platform_idx').on(table.platform),
-    index('contracts_external_id_idx').on(table.externalId),
-    index('contracts_token_id_idx').on(table.tokenId),
-  ]
-);
-
-// ============================================================================
-// Prices table (historical price data) - KEPT FOR NOW (deferred removal)
-// ============================================================================
-export const prices = pgTable(
-  'prices',
-  {
-    id: uuid('id').defaultRandom().primaryKey(),
-    contractId: uuid('contract_id')
-      .notNull()
-      .references(() => contracts.id, { onDelete: 'cascade' }),
-    price: decimal('price', { precision: 10, scale: 4 }).notNull(),
-    bidPrice: decimal('bid_price', { precision: 10, scale: 4 }),
-    askPrice: decimal('ask_price', { precision: 10, scale: 4 }),
-    volume: decimal('volume', { precision: 20, scale: 2 }),
-    timestamp: timestamp('timestamp', { withTimezone: true }).notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => [
-    index('prices_contract_id_idx').on(table.contractId),
-    index('prices_timestamp_idx').on(table.timestamp),
-    index('prices_contract_timestamp_idx').on(table.contractId, table.timestamp),
-  ]
-);
-
-// ============================================================================
-// Market Activity Events table (market activity logs)
-// ============================================================================
-export const marketActivityEvents = pgTable(
-  'market_activity_events',
-  {
-    id: uuid('id').defaultRandom().primaryKey(),
-    marketId: uuid('market_id')
-      .notNull()
-      .references(() => markets.id, { onDelete: 'cascade' }),
-    type: varchar('type', { length: 50 }).notNull(),
-    data: jsonb('data'),
-    timestamp: timestamp('timestamp', { withTimezone: true }).notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => [
-    index('market_activity_events_market_id_idx').on(table.marketId),
-    index('market_activity_events_type_idx').on(table.type),
-    index('market_activity_events_timestamp_idx').on(table.timestamp),
-  ]
-);
-
-// ============================================================================
 // Relations
 // ============================================================================
 
@@ -311,39 +218,12 @@ export const eventsRelations = relations(events, ({ one, many }) => ({
   markets: many(markets),
 }));
 
-export const marketsRelations = relations(markets, ({ one, many }) => ({
+export const marketsRelations = relations(markets, ({ one }) => ({
   event: one(events, {
     fields: [markets.eventId],
     references: [events.id],
   }),
-  contracts: many(contracts),
-  activityEvents: many(marketActivityEvents),
 }));
-
-export const contractsRelations = relations(contracts, ({ one, many }) => ({
-  market: one(markets, {
-    fields: [contracts.marketId],
-    references: [markets.id],
-  }),
-  prices: many(prices),
-}));
-
-export const pricesRelations = relations(prices, ({ one }) => ({
-  contract: one(contracts, {
-    fields: [prices.contractId],
-    references: [contracts.id],
-  }),
-}));
-
-export const marketActivityEventsRelations = relations(
-  marketActivityEvents,
-  ({ one }) => ({
-    market: one(markets, {
-      fields: [marketActivityEvents.marketId],
-      references: [markets.id],
-    }),
-  })
-);
 
 // ============================================================================
 // Type exports for use in application
@@ -353,7 +233,7 @@ export const marketActivityEventsRelations = relations(
 export type Series = typeof series.$inferSelect;
 export type NewSeries = typeof series.$inferInsert;
 
-// EventGroup (renamed from MarketGroup)
+// EventGroup
 export type EventGroup = typeof eventGroups.$inferSelect;
 export type NewEventGroup = typeof eventGroups.$inferInsert;
 
@@ -364,15 +244,3 @@ export type NewEvent = typeof events.$inferInsert;
 // Market
 export type Market = typeof markets.$inferSelect;
 export type NewMarket = typeof markets.$inferInsert;
-
-// Contract (kept for now - deferred removal)
-export type Contract = typeof contracts.$inferSelect;
-export type NewContract = typeof contracts.$inferInsert;
-
-// Price (kept for now - deferred removal)
-export type Price = typeof prices.$inferSelect;
-export type NewPrice = typeof prices.$inferInsert;
-
-// MarketActivityEvent
-export type MarketActivityEvent = typeof marketActivityEvents.$inferSelect;
-export type NewMarketActivityEvent = typeof marketActivityEvents.$inferInsert;

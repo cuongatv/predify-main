@@ -90,11 +90,7 @@ export class SeriesService {
       with: {
         events: {
           with: {
-            markets: {
-              with: {
-                contracts: true,
-              },
-            },
+            markets: true,
           },
         },
       },
@@ -108,14 +104,12 @@ export class SeriesService {
     let totalVolume = 0;
     let totalLiquidity = 0;
     let marketCount = 0;
-    let contractCount = 0;
 
     for (const event of seriesData.events) {
       for (const market of event.markets) {
         marketCount++;
         totalVolume += parseFloat(market.totalVolume || '0');
         totalLiquidity += parseFloat(market.totalLiquidity || '0');
-        contractCount += market.contracts.length;
       }
     }
 
@@ -131,10 +125,9 @@ export class SeriesService {
       // Aggregated stats
       eventCount: seriesData.events.length,
       marketCount,
-      contractCount,
       totalVolume: totalVolume.toFixed(2),
       totalLiquidity: totalLiquidity.toFixed(2),
-      // Events with markets and contracts
+      // Events with markets
       events: seriesData.events.map((event) => ({
         id: event.id,
         externalId: event.externalId,
@@ -154,16 +147,6 @@ export class SeriesService {
           ticker: m.ticker,
           totalVolume: m.totalVolume,
           totalLiquidity: m.totalLiquidity,
-          contracts: m.contracts.map((c) => ({
-            id: c.id,
-            externalId: c.externalId,
-            name: c.name,
-            outcome: c.outcome,
-            currentPrice: c.currentPrice,
-            bidPrice: c.bidPrice,
-            askPrice: c.askPrice,
-            isWinner: c.isWinner,
-          })),
         })),
       })),
     };
@@ -178,11 +161,7 @@ export class SeriesService {
       with: {
         events: {
           with: {
-            markets: {
-              with: {
-                contracts: true,
-              },
-            },
+            markets: true,
           },
         },
       },
@@ -203,11 +182,7 @@ export class SeriesService {
     seriesData: typeof schema.series.$inferSelect & {
       events: Array<
         typeof schema.events.$inferSelect & {
-          markets: Array<
-            typeof schema.markets.$inferSelect & {
-              contracts: Array<typeof schema.contracts.$inferSelect>;
-            }
-          >;
+          markets: Array<typeof schema.markets.$inferSelect>;
         }
       >;
     }
@@ -215,14 +190,12 @@ export class SeriesService {
     let totalVolume = 0;
     let totalLiquidity = 0;
     let marketCount = 0;
-    let contractCount = 0;
 
     for (const event of seriesData.events) {
       for (const market of event.markets) {
         marketCount++;
         totalVolume += parseFloat(market.totalVolume || '0');
         totalLiquidity += parseFloat(market.totalLiquidity || '0');
-        contractCount += market.contracts.length;
       }
     }
 
@@ -237,7 +210,6 @@ export class SeriesService {
       updatedAt: seriesData.updatedAt,
       eventCount: seriesData.events.length,
       marketCount,
-      contractCount,
       totalVolume: totalVolume.toFixed(2),
       totalLiquidity: totalLiquidity.toFixed(2),
       events: seriesData.events.map((event) => ({

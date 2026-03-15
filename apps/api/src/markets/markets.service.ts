@@ -1,7 +1,7 @@
-import { Injectable, Inject, NotFoundException } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, NotImplementedException } from '@nestjs/common';
 import { DATABASE_CONNECTION } from '../database';
 import { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { eq, and, desc, asc, count, sql, SQL } from 'drizzle-orm';
+import { eq, and, desc, asc, count, SQL } from 'drizzle-orm';
 import * as schema from '../database/schema';
 import { ListMarketsInput } from './dto/list-markets.dto';
 import { MarketHistoryInput } from './dto/market-history.dto';
@@ -311,102 +311,15 @@ export class MarketsService {
 
   /**
    * Get historical price data for charts
-   * NOTE: Price history implementation is deferred - using contracts/prices tables for now
-   * This will be updated when market-level price history is implemented
+   * NOTE: Not yet implemented. The legacy contracts/prices tables have been removed.
+   * Implement a market_price_history table (marketId, outcomeIndex, price, timestamp)
+   * written by market-aggregator on each sync cycle to enable this endpoint.
    */
-  async getHistory(marketId: string, query: MarketHistoryInput) {
-    const { contractId, startDate, endDate, interval } = query;
-
-    // First verify market exists
-    const market = await this.db.query.markets.findFirst({
-      where: eq(schema.markets.id, marketId),
-      with: { contracts: true },
-    });
-
-    if (!market) {
-      throw new NotFoundException(`Market with ID "${marketId}" not found`);
-    }
-
-    // Get contract IDs for this market (or specific contract)
-    // NOTE: Using legacy contracts table until price history is implemented at market level
-    const contractIds = contractId
-      ? [contractId]
-      : market.contracts.map((c) => c.id);
-
-    if (contractIds.length === 0) {
-      return {
-        marketId,
-        marketName: market.name,
-        platform: market.platform,
-        interval,
-        data: [],
-      };
-    }
-
-    // Build date conditions
-    const conditions: SQL[] = [
-      sql`${schema.prices.contractId} IN (${sql.join(
-        contractIds.map((id) => sql`${id}`),
-        sql`, `
-      )})`,
-    ];
-
-    if (startDate) {
-      conditions.push(sql`${schema.prices.timestamp} >= ${startDate}`);
-    }
-    if (endDate) {
-      conditions.push(sql`${schema.prices.timestamp} <= ${endDate}`);
-    }
-
-    // Aggregate by interval
-    const intervalMap = {
-      '1h': sql`date_trunc('hour', ${schema.prices.timestamp})`,
-      '1d': sql`date_trunc('day', ${schema.prices.timestamp})`,
-      '1w': sql`date_trunc('week', ${schema.prices.timestamp})`,
-    };
-
-    const truncatedTimestamp = intervalMap[interval];
-
-    // Query with bid/ask prices
-    const priceData = await this.db
-      .select({
-        timestamp: truncatedTimestamp,
-        contractId: schema.prices.contractId,
-        price: sql<string>`AVG(${schema.prices.price})::text`,
-        bidPrice: sql<string>`AVG(${schema.prices.bidPrice})::text`,
-        askPrice: sql<string>`AVG(${schema.prices.askPrice})::text`,
-        volume: sql<string>`SUM(${schema.prices.volume})::text`,
-      })
-      .from(schema.prices)
-      .where(and(...conditions))
-      .groupBy(truncatedTimestamp, schema.prices.contractId)
-      .orderBy(asc(truncatedTimestamp));
-
-    // Get contract info for mapping
-    const contractMap = new Map(
-      market.contracts.map((c) => [c.id, { name: c.name, outcome: c.outcome }])
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  async getHistory(_marketId: string, _query: MarketHistoryInput) {
+    throw new NotImplementedException(
+      'Price history is not yet implemented. See system-design.md for the planned market_price_history table.'
     );
-
-    return {
-      marketId,
-      marketName: market.name,
-      platform: market.platform,
-      contractId: contractId || null,
-      interval,
-      data: priceData.map((p) => {
-        const contractInfo = contractMap.get(p.contractId as string);
-        return {
-          timestamp: p.timestamp,
-          contractId: p.contractId,
-          contractName: contractInfo?.name || null,
-          outcome: contractInfo?.outcome || null,
-          price: p.price ? parseFloat(p.price).toFixed(4) : null,
-          bidPrice: p.bidPrice ? parseFloat(p.bidPrice).toFixed(4) : null,
-          askPrice: p.askPrice ? parseFloat(p.askPrice).toFixed(4) : null,
-          volume: p.volume ? parseFloat(p.volume).toFixed(2) : null,
-        };
-      }),
-    };
   }
 
   /**

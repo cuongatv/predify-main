@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "bun nx run-many -t dev --projects=web,api",
     "dev:web": "bun nx dev web",
-    "dev:api": "bun nx serve api",
+    "dev:api": "bun nx serve api --no-tui",
     "build": "bun nx run-many -t build --skip-nx-cache",
     "build:web": "bun nx build web --skip-nx-cache",
     "build:api": "bun nx build api --skip-nx-cache",
