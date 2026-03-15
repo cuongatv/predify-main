@@ -404,6 +404,28 @@ KALSHI_API_URL=https://api.kalshi.com
 <!-- nx configuration start-->
 <!-- Leave the start & end comments to automatically receive updates. -->
 
+## gstack
+
+### Setup (required for all contributors)
+
+```bash
+git clone https://github.com/garrytan/gstack.git ~/.claude/skills/gstack && cd ~/.claude/skills/gstack && ./setup
+```
+
+Use the `/browse` skill from gstack for all web browsing. Never use `mcp__claude-in-chrome__*` tools directly.
+
+Available gstack skills:
+- `/plan-ceo-review` - Review plans from a CEO perspective
+- `/plan-eng-review` - Review plans from an engineering perspective
+- `/review` - Code review
+- `/ship` - Ship code changes
+- `/browse` - Web browsing (use this for ALL web browsing)
+- `/qa` - QA testing
+- `/setup-browser-cookies` - Set up browser cookies
+- `/retro` - Retrospective
+
+---
+
 ## General Guidelines for working with Nx
 
 - For navigating/exploring the workspace, invoke the `nx-workspace` skill first - it has patterns for querying projects, targets, and dependencies
