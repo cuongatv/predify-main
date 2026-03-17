@@ -30,9 +30,7 @@ export function ErrorState({
     <div
       className={`flex flex-col items-center justify-center py-12 px-4 text-center ${className}`}
     >
-      <div className="rounded-full bg-error/10 p-4 mb-4">
-        <AlertCircle className="h-8 w-8 text-error" />
-      </div>
+      <AlertCircle className="h-8 w-8 text-muted-foreground mb-4" />
       <h3 className="text-lg font-semibold text-foreground mb-2">{title}</h3>
       <p className="text-sm text-muted-foreground max-w-md mb-6">{message}</p>
       {showRetry && onRetry && (
