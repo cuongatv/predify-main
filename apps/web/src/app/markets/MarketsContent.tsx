@@ -46,7 +46,7 @@ export function MarketsContent() {
   return (
     <div className="min-h-screen bg-background">
       {/* Dark Header Section */}
-      <div className="bg-foreground text-background">
+      <div className="bg-foreground text-background dark:bg-zinc-900 dark:border-b dark:border-zinc-700">
         <div className="mx-auto max-w-[1280px] px-4 md:px-6 lg:px-8 py-5 md:py-6">
           <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold mb-1 md:mb-2">
             Markets
