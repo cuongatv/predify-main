@@ -47,7 +47,7 @@ export function MarketsContent() {
     <div className="min-h-screen bg-background">
       {/* Dark Header Section */}
       <div className="bg-foreground text-background dark:bg-zinc-900 dark:border-b dark:border-zinc-700">
-        <div className="mx-auto max-w-[1280px] px-4 md:px-6 lg:px-8 py-5 md:py-6">
+        <div className="mx-auto max-w-[1280px] px-4 md:px-6 lg:px-8 py-8 md:py-12">
           <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold mb-1 md:mb-2">
             Markets
           </h1>
@@ -71,8 +71,8 @@ export function MarketsContent() {
           {/* Event Groups List with Error State */}
           {eventGroupsError ? (
             <ErrorState
-              title="Failed to load markets"
-              message="We couldn't load the markets data. Please check your connection and try again."
+              title="Markets temporarily unavailable"
+              message="Markets are temporarily unavailable. Try again or come back shortly."
               onRetry={() => refetchEventGroups()}
               className="py-8 md:py-12"
             />
