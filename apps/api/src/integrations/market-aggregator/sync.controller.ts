@@ -1,86 +1,48 @@
 import { Controller, Post, Get, Param, Body, Logger } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 import { MarketAggregatorService } from './market-aggregator.service';
+import { SYNC_JOB_OPTIONS } from '../../sync/sync.constants';
 
 /**
- * Controller for managing market data synchronization
+ * Controller for managing market data synchronization.
+ * Bulk sync is triggered via BullMQ queues; per-event sync calls the aggregator service directly.
  */
 @ApiTags('Sync')
 @Controller('sync')
 export class SyncController {
   private readonly logger = new Logger(SyncController.name);
 
-  constructor(private readonly aggregatorService: MarketAggregatorService) {}
-
-  // ==========================================================================
-  // Status Endpoints
-  // ==========================================================================
-
-  /**
-   * Get sync status
-   */
-  @Get('status')
-  @ApiOperation({ summary: 'Get overall sync status' })
-  @ApiResponse({ status: 200, description: 'Sync status retrieved successfully' })
-  getSyncStatus() {
-    const status = this.aggregatorService.getSyncStatus();
-    return {
-      success: true,
-      data: status,
-    };
-  }
-
-  /**
-   * Get sync status for all platforms
-   */
-  @Get('status/platforms')
-  @ApiOperation({ summary: 'Get sync status for all platforms' })
-  @ApiResponse({ status: 200, description: 'Platform sync statuses retrieved' })
-  getAllPlatformSyncStatus() {
-    const statuses = this.aggregatorService.getAllPlatformSyncStatus();
-    return {
-      success: true,
-      data: statuses,
-    };
-  }
-
-  /**
-   * Get sync status for a specific platform
-   */
-  @Get('status/:platform')
-  @ApiOperation({ summary: 'Get sync status for a specific platform' })
-  @ApiParam({ name: 'platform', enum: ['polymarket', 'kalshi'] })
-  @ApiResponse({ status: 200, description: 'Platform sync status retrieved' })
-  getPlatformSyncStatus(@Param('platform') platform: 'polymarket' | 'kalshi') {
-    const status = this.aggregatorService.getPlatformSyncStatus(platform);
-    return {
-      success: true,
-      data: status,
-    };
-  }
+  constructor(
+    private readonly aggregatorService: MarketAggregatorService,
+    @InjectQueue('sync-polymarket') private readonly polymarketQueue: Queue,
+    @InjectQueue('sync-kalshi') private readonly kalshiQueue: Queue,
+  ) {}
 
   // ==========================================================================
   // Trigger Sync Endpoints
   // ==========================================================================
 
   /**
-   * Manually trigger sync for all markets from all platforms
+   * Manually trigger sync for all markets from all platforms (enqueues BullMQ jobs)
    */
   @Post('trigger/all')
-  @ApiOperation({ summary: 'Sync all events from all platforms' })
-  @ApiResponse({ status: 200, description: 'Sync completed successfully' })
-  @ApiResponse({ status: 409, description: 'Sync already in progress' })
+  @ApiOperation({ summary: 'Enqueue sync jobs for all platforms' })
+  @ApiResponse({ status: 200, description: 'Sync jobs enqueued successfully' })
   async syncAll() {
     this.logger.log('Manual sync triggered for all platforms');
     try {
-      const result = await this.aggregatorService.syncAllMarkets();
+      await Promise.all([
+        this.polymarketQueue.add('sync:polymarket', {}, SYNC_JOB_OPTIONS),
+        this.kalshiQueue.add('sync:kalshi', {}, SYNC_JOB_OPTIONS),
+      ]);
       return {
         success: true,
-        message: 'All platforms synced successfully',
-        data: result,
+        message: 'Sync jobs enqueued for all platforms',
       };
     } catch (error) {
-      this.logger.error('Error in manual sync:', error);
+      this.logger.error('Error enqueuing sync jobs:', error);
       const message = error instanceof Error ? error.message : String(error);
       return {
         success: false,
@@ -90,22 +52,21 @@ export class SyncController {
   }
 
   /**
-   * Manually trigger sync for Polymarket only
+   * Manually trigger sync for Polymarket only (enqueues BullMQ job)
    */
   @Post('trigger/polymarket')
-  @ApiOperation({ summary: 'Sync all events from Polymarket' })
-  @ApiResponse({ status: 200, description: 'Polymarket sync completed' })
+  @ApiOperation({ summary: 'Enqueue sync job for Polymarket' })
+  @ApiResponse({ status: 200, description: 'Polymarket sync job enqueued' })
   async syncPolymarket() {
     this.logger.log('Manual sync triggered for Polymarket');
     try {
-      const result = await this.aggregatorService.syncPolymarket();
+      await this.polymarketQueue.add('sync:polymarket', {}, SYNC_JOB_OPTIONS);
       return {
         success: true,
-        message: 'Polymarket synced successfully',
-        data: result,
+        message: 'Polymarket sync job enqueued',
       };
     } catch (error) {
-      this.logger.error('Error syncing Polymarket:', error);
+      this.logger.error('Error enqueuing Polymarket sync job:', error);
       const message = error instanceof Error ? error.message : String(error);
       return {
         success: false,
@@ -115,22 +76,21 @@ export class SyncController {
   }
 
   /**
-   * Manually trigger sync for Kalshi only
+   * Manually trigger sync for Kalshi only (enqueues BullMQ job)
    */
   @Post('trigger/kalshi')
-  @ApiOperation({ summary: 'Sync all events from Kalshi' })
-  @ApiResponse({ status: 200, description: 'Kalshi sync completed' })
+  @ApiOperation({ summary: 'Enqueue sync job for Kalshi' })
+  @ApiResponse({ status: 200, description: 'Kalshi sync job enqueued' })
   async syncKalshi() {
     this.logger.log('Manual sync triggered for Kalshi');
     try {
-      const result = await this.aggregatorService.syncKalshi();
+      await this.kalshiQueue.add('sync:kalshi', {}, SYNC_JOB_OPTIONS);
       return {
         success: true,
-        message: 'Kalshi synced successfully',
-        data: result,
+        message: 'Kalshi sync job enqueued',
       };
     } catch (error) {
-      this.logger.error('Error syncing Kalshi:', error);
+      this.logger.error('Error enqueuing Kalshi sync job:', error);
       const message = error instanceof Error ? error.message : String(error);
       return {
         success: false,
@@ -140,7 +100,7 @@ export class SyncController {
   }
 
   /**
-   * Sync a specific event by platform and external ID
+   * Sync a specific event by platform and external ID (direct, not queued)
    */
   @Post('trigger/event')
   @ApiOperation({ summary: 'Sync a specific event by platform and external ID' })
@@ -157,15 +117,15 @@ export class SyncController {
   @ApiResponse({ status: 200, description: 'Event synced successfully' })
   @ApiResponse({ status: 404, description: 'Event not found' })
   async syncEvent(
-    @Body() body: { platform: 'polymarket' | 'kalshi'; externalId: string }
+    @Body() body: { platform: 'polymarket' | 'kalshi'; externalId: string },
   ) {
     this.logger.log(
-      `Manual sync triggered for event ${body.externalId} on ${body.platform}`
+      `Manual sync triggered for event ${body.externalId} on ${body.platform}`,
     );
     try {
       const result = await this.aggregatorService.syncEvent(
         body.platform,
-        body.externalId
+        body.externalId,
       );
       if (result) {
         return {
@@ -186,39 +146,5 @@ export class SyncController {
         message,
       };
     }
-  }
-
-  // ==========================================================================
-  // Schedule Management Endpoints
-  // ==========================================================================
-
-  /**
-   * Start scheduled sync
-   */
-  @Post('schedule/start')
-  @ApiOperation({ summary: 'Start scheduled market synchronization' })
-  @ApiResponse({ status: 200, description: 'Scheduled sync started' })
-  startScheduledSync() {
-    this.logger.log('Starting scheduled sync');
-    this.aggregatorService.startScheduledSync();
-    return {
-      success: true,
-      message: 'Scheduled sync started',
-    };
-  }
-
-  /**
-   * Stop scheduled sync
-   */
-  @Post('schedule/stop')
-  @ApiOperation({ summary: 'Stop scheduled market synchronization' })
-  @ApiResponse({ status: 200, description: 'Scheduled sync stopped' })
-  stopScheduledSync() {
-    this.logger.log('Stopping scheduled sync');
-    this.aggregatorService.stopScheduledSync();
-    return {
-      success: true,
-      message: 'Scheduled sync stopped',
-    };
   }
 }

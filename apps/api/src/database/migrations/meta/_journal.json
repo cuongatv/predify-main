@@ -15,6 +15,13 @@
       "when": 1742040000000,
       "tag": "0001_drop_legacy_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1742166000000,
+      "tag": "0002_phase2_schema",
+      "breakpoints": true
     }
   ]
 }

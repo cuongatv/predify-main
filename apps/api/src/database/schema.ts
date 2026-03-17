@@ -7,10 +7,11 @@ import {
   decimal,
   jsonb,
   index,
+  uniqueIndex,
   pgEnum,
   boolean,
 } from 'drizzle-orm/pg-core';
-import { relations } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 
 // Enums
 export const platformEnum = pgEnum('platform', ['polymarket', 'kalshi']);
@@ -117,6 +118,7 @@ export const events = pgTable(
     index('events_status_idx').on(table.status),
     index('events_slug_idx').on(table.slug),
     index('events_event_ticker_idx').on(table.eventTicker),
+    uniqueIndex('events_external_id_platform_unique').on(table.externalId, table.platform),
   ]
 );
 
@@ -191,6 +193,38 @@ export const markets = pgTable(
     index('markets_status_idx').on(table.status),
     index('markets_condition_id_idx').on(table.conditionId),
     index('markets_ticker_idx').on(table.ticker),
+    uniqueIndex('markets_external_id_platform_unique').on(table.externalId, table.platform),
+  ]
+);
+
+// ============================================================================
+// EventSimilarityCache table (Phase 2: cross-platform event similarity scoring)
+// ============================================================================
+export const eventSimilarityCache = pgTable(
+  'event_similarity_cache',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    eventAId: uuid('event_a_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    eventBId: uuid('event_b_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    totalScore: decimal('total_score', { precision: 5, scale: 4 }),
+    nameScore: decimal('name_score', { precision: 5, scale: 4 }),
+    dateScore: decimal('date_score', { precision: 5, scale: 4 }),
+    outcomesScore: decimal('outcomes_score', { precision: 5, scale: 4 }),
+    categoryScore: decimal('category_score', { precision: 5, scale: 4 }),
+    isMatch: boolean('is_match').default(false),
+    computedAt: timestamp('computed_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex('esc_event_a_b_unique').on(table.eventAId, table.eventBId),
+    index('esc_event_a_idx').on(table.eventAId),
+    index('esc_event_b_idx').on(table.eventBId),
+    index('esc_is_match_idx').on(table.isMatch).where(sql`is_match = true`),
   ]
 );
 
@@ -225,6 +259,19 @@ export const marketsRelations = relations(markets, ({ one }) => ({
   }),
 }));
 
+export const eventSimilarityCacheRelations = relations(eventSimilarityCache, ({ one }) => ({
+  eventA: one(events, {
+    fields: [eventSimilarityCache.eventAId],
+    references: [events.id],
+    relationName: 'eventA',
+  }),
+  eventB: one(events, {
+    fields: [eventSimilarityCache.eventBId],
+    references: [events.id],
+    relationName: 'eventB',
+  }),
+}));
+
 // ============================================================================
 // Type exports for use in application
 // ============================================================================
@@ -244,3 +291,7 @@ export type NewEvent = typeof events.$inferInsert;
 // Market
 export type Market = typeof markets.$inferSelect;
 export type NewMarket = typeof markets.$inferInsert;
+
+// EventSimilarityCache
+export type EventSimilarityCache = typeof eventSimilarityCache.$inferSelect;
+export type NewEventSimilarityCache = typeof eventSimilarityCache.$inferInsert;
