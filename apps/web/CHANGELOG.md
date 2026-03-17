@@ -1,3 +1,14 @@
+# 2603.17.7eac985 (2026-03-17)
+
+### 🚀 Features
+
+- **sprint-3:** group promotion, cross-platform delta UI ([3e25ed2](https://github.com/baohoangstan/predify/commit/3e25ed2))
+
+### ❤️ Thank You
+
+- Bao Hoang
+- Claude Sonnet 4.6
+
 # 2603.11.fea1be2 (2026-03-11)
 
 This was a version bump only for web to align it with other projects, there were no code changes.

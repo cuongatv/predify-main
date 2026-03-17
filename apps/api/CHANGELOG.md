@@ -1,3 +1,21 @@
+# 2603.17.7eac985 (2026-03-17)
+
+### 🚀 Features
+
+- **sprint-3:** group promotion, cross-platform delta UI ([3e25ed2](https://github.com/baohoangstan/predify/commit/3e25ed2))
+- **api:** Phase 2 Sprint 2 — incremental event matching + maintenance queue ([a811dbd](https://github.com/baohoangstan/predify/commit/a811dbd))
+- **api:** full paginated sync + streaming upserts + 2-min cron ([8e3707a](https://github.com/baohoangstan/predify/commit/8e3707a))
+- **api:** Phase 2 Sprint 1 — BullMQ sync infrastructure ([0ca8345](https://github.com/baohoangstan/predify/commit/0ca8345))
+
+### 🩹 Fixes
+
+- **scheduler:** replace CronExpression.EVERY_2_MINUTES with literal string ([7eac985](https://github.com/baohoangstan/predify/commit/7eac985))
+
+### ❤️ Thank You
+
+- Bao Hoang
+- Claude Sonnet 4.6
+
 # 2603.11.fea1be2 (2026-03-11)
 
 This was a version bump only for api to align it with other projects, there were no code changes.
