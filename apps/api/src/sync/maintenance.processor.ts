@@ -11,19 +11,29 @@ import { EventMatcherService } from '../integrations/event-matcher/event-matcher
  * MaintenanceProcessor
  * Queue: event-maintenance
  *
- * Handles two job types dispatched from SyncSchedulerService:
+ * Handles three job types dispatched from SyncSchedulerService:
  *
- *   stale-check  (@Cron every 15 min)
+ *   stale-check      (@Cron every 15 min)
  *     └── UPDATE events SET status='closed'
  *           WHERE status != 'closed' AND end_date IS NOT NULL AND end_date < now()
  *
- *   event-match  (@Cron every 10 min)
+ *   event-match      (@Cron every 10 min)
  *     └── EventMatcherService.runIncrementalMatching(15)
  *           ├── find events with updated_at > now()-15min     [1 query]
  *           ├── load all active events from other platform    [1 query]
  *           ├── batchLoadOutcomes(all IDs)                    [1 query]
  *           └── bulk INSERT event_similarity_cache
  *                 ON CONFLICT DO NOTHING  (per recent event)  [N inserts]
+ *
+ *   group-promotion  (@Cron every 30 min)
+ *     └── EventMatcherService.promoteMatchedPairs()
+ *           ├── SELECT cache JOIN event_a JOIN event_b        [1 join query]
+ *           │     WHERE is_match=true LIMIT 500
+ *           └── for each pair (4-case routing):
+ *                 Case 1: both unlinked → createEventGroup([a,b])
+ *                 Case 2: A linked, B not → addEventToGroup(b, a.groupId)
+ *                 Case 3: B linked, A not → addEventToGroup(a, b.groupId)
+ *                 Case 4: both linked → skip (TODO-009: group merge)
  *
  * Retry: 3× exponential backoff (via SYNC_JOB_OPTIONS on enqueue)
  * Concurrency: 1 (sequential — DB-heavy operations)
@@ -46,6 +56,8 @@ export class MaintenanceProcessor extends WorkerHost {
         return this.runStaleCheck(job);
       case 'event-match':
         return this.runEventMatch(job);
+      case 'group-promotion':
+        return this.runGroupPromotion(job);
       default:
         throw new Error(`Unknown maintenance job type: ${job.name}`);
     }
@@ -92,6 +104,23 @@ export class MaintenanceProcessor extends WorkerHost {
 
     this.logger.log(
       `event-match complete: ${result.pairs} pairs scored, ${result.matches} matches found`,
+    );
+    return result;
+  }
+
+  /**
+   * Promote matched pairs from event_similarity_cache into event_groups.
+   * Runs every 30 minutes via cron; processes up to 500 pairs per run.
+   */
+  private async runGroupPromotion(
+    job: Job,
+  ): Promise<{ promoted: number; skipped: number }> {
+    this.logger.log(`Processing job ${job.id}: group-promotion`);
+
+    const result = await this.eventMatcherService.promoteMatchedPairs();
+
+    this.logger.log(
+      `group-promotion complete: ${result.promoted} promoted, ${result.skipped} skipped`,
     );
     return result;
   }

@@ -2,7 +2,8 @@ import { Injectable, Inject, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DATABASE_CONNECTION } from '../../database';
 import { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { eq, ne, isNull, and, sql, inArray, gte } from 'drizzle-orm';
+import { eq, ne, isNull, and, or, sql, inArray, gte } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import * as schema from '../../database/schema';
 import type { NewEventSimilarityCache } from '../../database/schema';
 import {
@@ -532,6 +533,112 @@ export class EventMatcherService {
       `runIncrementalMatching complete: ${pairsProcessed} pairs scored, ${matchesFound} matches`
     );
     return { pairs: pairsProcessed, matches: matchesFound };
+  }
+
+  /**
+   * Promote matched pairs from event_similarity_cache into event_groups.
+   *
+   * Routing (4 cases):
+   *
+   *   event_a_group | event_b_group | Action
+   *   --------------|---------------|--------------------------------------
+   *   null          | null          | createEventGroup([a, b], score)
+   *   non-null      | null          | addEventToGroup(b, a.groupId)
+   *   null          | non-null      | addEventToGroup(a, b.groupId)
+   *   non-null      | non-null      | skip — both already linked (TODO-009)
+   *
+   * Processes LIMIT 500 per run to cap job duration. Filters out already-linked
+   * pairs (both events in groups) so the 500-slot budget is never starved by
+   * previously-promoted pairs.
+   * Per-pair try/catch swallows FK violations (events deleted between SELECT and UPDATE).
+   */
+  async promoteMatchedPairs(): Promise<{ promoted: number; skipped: number }> {
+    const eventA = alias(schema.events, 'event_a');
+    const eventB = alias(schema.events, 'event_b');
+
+    const pairs = await this.db
+      .select({
+        eventAId: schema.eventSimilarityCache.eventAId,
+        eventBId: schema.eventSimilarityCache.eventBId,
+        totalScore: schema.eventSimilarityCache.totalScore,
+        aGroupId: eventA.eventGroupId,
+        bGroupId: eventB.eventGroupId,
+        aName: eventA.name,
+      })
+      .from(schema.eventSimilarityCache)
+      .innerJoin(eventA, eq(schema.eventSimilarityCache.eventAId, eventA.id))
+      .innerJoin(eventB, eq(schema.eventSimilarityCache.eventBId, eventB.id))
+      .where(
+        and(
+          eq(schema.eventSimilarityCache.isMatch, true),
+          // Skip pairs where both events are already in groups (Case 4 starvation fix)
+          or(isNull(eventA.eventGroupId), isNull(eventB.eventGroupId)),
+        ),
+      )
+      .limit(500);
+
+    if (pairs.length === 0) {
+      this.logger.log('promoteMatchedPairs: no matched pairs to promote');
+      return { promoted: 0, skipped: 0 };
+    }
+
+    this.logger.log(`promoteMatchedPairs: ${pairs.length} matched pair(s) found`);
+
+    let promoted = 0;
+    let skipped = 0;
+    // Within-batch dedup: track event IDs already promoted this run.
+    // Prevents duplicate groups when the same event appears in multiple is_match=true pairs.
+    const promotedInRun = new Set<string>();
+
+    for (const pair of pairs) {
+      const { eventAId, eventBId, totalScore, aGroupId, bGroupId } = pair;
+      const score = totalScore ? parseFloat(totalScore) : 0;
+
+      // Skip if either event was already acted on earlier in this batch
+      if (promotedInRun.has(eventAId) || promotedInRun.has(eventBId)) {
+        this.logger.debug(
+          `promoteMatchedPairs: skipping (${eventAId}, ${eventBId}) — event already promoted this run`,
+        );
+        skipped++;
+        continue;
+      }
+
+      try {
+        if (!aGroupId && !bGroupId) {
+          // Case 1: Both unlinked → create new event group
+          await this.createEventGroup([eventAId, eventBId], score);
+          promotedInRun.add(eventAId);
+          promotedInRun.add(eventBId);
+          promoted++;
+        } else if (aGroupId && !bGroupId) {
+          // Case 2: A has group, B does not → add B to A's group
+          await this.addEventToGroup(eventBId, aGroupId);
+          promotedInRun.add(eventBId);
+          promoted++;
+        } else if (!aGroupId && bGroupId) {
+          // Case 3: B has group, A does not → add A to B's group
+          await this.addEventToGroup(eventAId, bGroupId);
+          promotedInRun.add(eventAId);
+          promoted++;
+        } else {
+          // Case 4: Both have groups → skip (TODO-009: implement group merge)
+          this.logger.debug(
+            `promoteMatchedPairs: skipping (${eventAId}, ${eventBId}) — both already linked`,
+          );
+          skipped++;
+        }
+      } catch (error) {
+        this.logger.error(
+          `promoteMatchedPairs: error on pair (${eventAId}, ${eventBId}) — skipping:`,
+          error,
+        );
+      }
+    }
+
+    this.logger.log(
+      `promoteMatchedPairs complete: ${promoted} promoted, ${skipped} skipped`,
+    );
+    return { promoted, skipped };
   }
 
   /**

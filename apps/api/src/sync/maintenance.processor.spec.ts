@@ -21,7 +21,7 @@ function makeUpdateChain(returningResult: unknown[]) {
 
 describe('MaintenanceProcessor', () => {
   let processor: MaintenanceProcessor;
-  let eventMatcherService: jest.Mocked<Pick<EventMatcherService, 'runIncrementalMatching'>>;
+  let eventMatcherService: jest.Mocked<Pick<EventMatcherService, 'runIncrementalMatching' | 'promoteMatchedPairs'>>;
 
   // ============================================================================
   // stale-check
@@ -107,14 +107,14 @@ describe('MaintenanceProcessor', () => {
           },
           {
             provide: EventMatcherService,
-            useValue: { runIncrementalMatching: jest.fn() },
+            useValue: { runIncrementalMatching: jest.fn(), promoteMatchedPairs: jest.fn() },
           },
         ],
       }).compile();
 
       processor = module.get(MaintenanceProcessor);
       eventMatcherService = module.get(EventMatcherService) as jest.Mocked<
-        Pick<EventMatcherService, 'runIncrementalMatching'>
+        Pick<EventMatcherService, 'runIncrementalMatching' | 'promoteMatchedPairs'>
       >;
     });
 
@@ -136,6 +136,41 @@ describe('MaintenanceProcessor', () => {
       );
 
       await expect(processor.process(makeJob('event-match'))).rejects.toThrow('Matcher failure');
+    });
+  });
+
+  // ============================================================================
+  // group-promotion
+  // ============================================================================
+
+  describe('group-promotion job', () => {
+    it('delegates to promoteMatchedPairs and returns its result', async () => {
+      const module: TestingModule = await Test.createTestingModule({
+        providers: [
+          MaintenanceProcessor,
+          {
+            provide: DATABASE_CONNECTION,
+            useValue: { update: jest.fn() },
+          },
+          {
+            provide: EventMatcherService,
+            useValue: {
+              runIncrementalMatching: jest.fn(),
+              promoteMatchedPairs: jest.fn().mockResolvedValue({ promoted: 12, skipped: 3 }),
+            },
+          },
+        ],
+      }).compile();
+
+      processor = module.get(MaintenanceProcessor);
+      const svc = module.get(EventMatcherService) as jest.Mocked<
+        Pick<EventMatcherService, 'promoteMatchedPairs'>
+      >;
+
+      const result = await processor.process(makeJob('group-promotion'));
+
+      expect(svc.promoteMatchedPairs).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({ promoted: 12, skipped: 3 });
     });
   });
 

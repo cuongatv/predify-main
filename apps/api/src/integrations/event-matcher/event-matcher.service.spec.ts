@@ -332,4 +332,152 @@ describe('EventMatcherService', () => {
       expect(insertChain.insert).not.toHaveBeenCalled();
     });
   });
+
+  // ==========================================================================
+  // promoteMatchedPairs
+  // ==========================================================================
+
+  describe('promoteMatchedPairs()', () => {
+    /**
+     * Build a db mock that returns `pairRows` for the join-based SELECT used
+     * by promoteMatchedPairs. Chain: select → from → innerJoin → innerJoin → where → limit.
+     */
+    async function buildModuleForPromotion(pairRows: unknown[]) {
+      const limit = jest.fn().mockResolvedValue(pairRows);
+      const where = jest.fn().mockReturnValue({ limit });
+      const innerJoin2 = jest.fn().mockReturnValue({ where });
+      const innerJoin1 = jest.fn().mockReturnValue({ innerJoin: innerJoin2 });
+      const from = jest.fn().mockReturnValue({ innerJoin: innerJoin1 });
+      const selectMock = jest.fn().mockReturnValue({ from });
+
+      const module = await Test.createTestingModule({
+        providers: [
+          EventMatcherService,
+          {
+            provide: DATABASE_CONNECTION,
+            useValue: { select: selectMock },
+          },
+          {
+            provide: ConfigService,
+            useValue: { get: jest.fn().mockReturnValue(undefined) },
+          },
+        ],
+      }).compile();
+
+      const service = module.get<EventMatcherService>(EventMatcherService);
+      return { service, selectMock, limit };
+    }
+
+    it('returns { promoted: 0, skipped: 0 } when no matched pairs', async () => {
+      const { service } = await buildModuleForPromotion([]);
+
+      const result = await service.promoteMatchedPairs();
+
+      expect(result).toEqual({ promoted: 0, skipped: 0 });
+    });
+
+    it('Case 1: both unlinked → calls createEventGroup([a, b])', async () => {
+      const pairs = [{
+        eventAId: 'aaa', eventBId: 'bbb', totalScore: '0.9500',
+        aGroupId: null, bGroupId: null, aName: 'Event A',
+      }];
+      const { service } = await buildModuleForPromotion(pairs);
+      const createSpy = jest.spyOn(service, 'createEventGroup').mockResolvedValue('group-1');
+
+      const result = await service.promoteMatchedPairs();
+
+      expect(createSpy).toHaveBeenCalledWith(['aaa', 'bbb'], 0.95);
+      expect(result).toEqual({ promoted: 1, skipped: 0 });
+    });
+
+    it('Case 2: A has group, B does not → calls addEventToGroup(b, aGroupId)', async () => {
+      const pairs = [{
+        eventAId: 'aaa', eventBId: 'bbb', totalScore: '0.9200',
+        aGroupId: 'existing-group', bGroupId: null, aName: 'Event A',
+      }];
+      const { service } = await buildModuleForPromotion(pairs);
+      const addSpy = jest.spyOn(service, 'addEventToGroup').mockResolvedValue(undefined);
+
+      const result = await service.promoteMatchedPairs();
+
+      expect(addSpy).toHaveBeenCalledWith('bbb', 'existing-group');
+      expect(result).toEqual({ promoted: 1, skipped: 0 });
+    });
+
+    it('Case 3: B has group, A does not → calls addEventToGroup(a, bGroupId)', async () => {
+      const pairs = [{
+        eventAId: 'aaa', eventBId: 'bbb', totalScore: '0.9100',
+        aGroupId: null, bGroupId: 'existing-group', aName: 'Event A',
+      }];
+      const { service } = await buildModuleForPromotion(pairs);
+      const addSpy = jest.spyOn(service, 'addEventToGroup').mockResolvedValue(undefined);
+
+      const result = await service.promoteMatchedPairs();
+
+      expect(addSpy).toHaveBeenCalledWith('aaa', 'existing-group');
+      expect(result).toEqual({ promoted: 1, skipped: 0 });
+    });
+
+    it('Case 4: both have groups → skips pair (TODO-009)', async () => {
+      const pairs = [{
+        eventAId: 'aaa', eventBId: 'bbb', totalScore: '0.9300',
+        aGroupId: 'group-a', bGroupId: 'group-b', aName: 'Event A',
+      }];
+      const { service } = await buildModuleForPromotion(pairs);
+      const createSpy = jest.spyOn(service, 'createEventGroup').mockResolvedValue('');
+      const addSpy = jest.spyOn(service, 'addEventToGroup').mockResolvedValue(undefined);
+
+      const result = await service.promoteMatchedPairs();
+
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(addSpy).not.toHaveBeenCalled();
+      expect(result).toEqual({ promoted: 0, skipped: 1 });
+    });
+
+    it('isolates errors per-pair: continues on thrown error', async () => {
+      const pairs = [
+        {
+          eventAId: 'aaa', eventBId: 'bbb', totalScore: '0.9500',
+          aGroupId: null, bGroupId: null, aName: 'Event A',
+        },
+        {
+          eventAId: 'ccc', eventBId: 'ddd', totalScore: '0.9400',
+          aGroupId: null, bGroupId: null, aName: 'Event C',
+        },
+      ];
+      const { service } = await buildModuleForPromotion(pairs);
+      jest.spyOn(service, 'createEventGroup')
+        .mockRejectedValueOnce(new Error('FK violation'))
+        .mockResolvedValueOnce('group-2');
+
+      // Should NOT throw
+      const result = await service.promoteMatchedPairs();
+
+      // First pair threw (not counted), second succeeded
+      expect(result.promoted).toBe(1);
+    });
+
+    it('within-batch dedup: skips second pair if same event already promoted this run', async () => {
+      // eventA 'aaa' appears in both pairs — second should be skipped (promotedInRun guard)
+      const pairs = [
+        {
+          eventAId: 'aaa', eventBId: 'bbb', totalScore: '0.9500',
+          aGroupId: null, bGroupId: null, aName: 'Event A',
+        },
+        {
+          eventAId: 'aaa', eventBId: 'ccc', totalScore: '0.9200',
+          aGroupId: null, bGroupId: null, aName: 'Event A',
+        },
+      ];
+      const { service } = await buildModuleForPromotion(pairs);
+      const createSpy = jest.spyOn(service, 'createEventGroup').mockResolvedValue('group-1');
+
+      const result = await service.promoteMatchedPairs();
+
+      // Only the first pair should be promoted; second skipped because 'aaa' already in promotedInRun
+      expect(createSpy).toHaveBeenCalledTimes(1);
+      expect(createSpy).toHaveBeenCalledWith(['aaa', 'bbb'], 0.95);
+      expect(result).toEqual({ promoted: 1, skipped: 1 });
+    });
+  });
 });

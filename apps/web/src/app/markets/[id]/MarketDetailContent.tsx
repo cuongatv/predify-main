@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatVolume, formatDate } from '@/utils/format';
 import { notFound } from 'next/navigation';
+import { CrossPlatformDelta } from '@/components/markets/CrossPlatformDelta';
 import type { OutcomeComparison, EventGroupEvent } from '@/hooks/useEventGroups';
 
 interface Props {
@@ -125,13 +126,20 @@ export function MarketDetailContent({ marketId }: Props) {
         {eventGroup.outcomeComparison &&
           eventGroup.outcomeComparison.length > 0 && (
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold mb-4">
+              <h2 className="text-2xl font-semibold mb-2">
                 Price Comparison
               </h2>
               <p className="text-muted-foreground mb-4">
                 Compare prices across platforms for potential arbitrage
                 opportunities
               </p>
+
+              {/* Cross-platform delta summary — the killer feature */}
+              <CrossPlatformDelta
+                outcomeComparison={eventGroup.outcomeComparison}
+                className="mb-5 p-3 rounded-lg border border-border bg-muted/30"
+              />
+
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {eventGroup.outcomeComparison.map((comparison) => (
                   <OutcomeComparisonCard

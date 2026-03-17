@@ -8,6 +8,7 @@ export { EventGroupTable } from './EventGroupTable';
 export { EventGroupCard } from './EventGroupCard';
 export { EventGroupList } from './EventGroupList';
 export { OutcomeRatioBar } from './OutcomeRatioBar';
+export { CrossPlatformDelta } from './CrossPlatformDelta';
 // Legacy exports for backward compatibility
 export { MarketGroupTable } from './EventGroupTable';
 export { MarketGroupCard } from './EventGroupCard';

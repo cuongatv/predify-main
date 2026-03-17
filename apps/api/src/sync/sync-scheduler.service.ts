@@ -60,4 +60,14 @@ export class SyncSchedulerService {
     this.logger.log('Cron tick: enqueuing event-match job');
     await this.maintenanceQueue.add('event-match', {}, SYNC_JOB_OPTIONS);
   }
+
+  // ==========================================================================
+  // Maintenance: Group Promotion (every 30 minutes)
+  // ==========================================================================
+
+  @Cron('*/30 * * * *')
+  async triggerGroupPromotion(): Promise<void> {
+    this.logger.log('Cron tick: enqueuing group-promotion job');
+    await this.maintenanceQueue.add('group-promotion', {}, SYNC_JOB_OPTIONS);
+  }
 }
