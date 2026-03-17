@@ -512,18 +512,22 @@ export class EventMatcherService {
         if (isMatch) matchesFound++;
       }
 
-      // Bulk insert all rows for this recent event; FK violation wrapped per bulk insert
-      if (rows.length > 0) {
+      // Bulk insert all rows for this recent event in chunks to stay under the
+      // Postgres 65535-parameter limit (8999 rows × 8 cols = 71992 params > limit).
+      // Chunk size 500: 500 × 8 = 4000 params — well within the limit.
+      const CHUNK_SIZE = 500;
+      for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+        const chunk = rows.slice(i, i + CHUNK_SIZE);
         try {
           await this.db
             .insert(schema.eventSimilarityCache)
-            .values(rows)
+            .values(chunk)
             .onConflictDoNothing();
         } catch (error) {
           // FK violation: one of the events was deleted between SELECT and INSERT
+          const msg = error instanceof Error ? error.message : String(error);
           this.logger.error(
-            `Error inserting similarity cache for event ${recentEvent.id} (${rows.length} pairs) — skipping:`,
-            error,
+            `Error inserting similarity cache for event ${recentEvent.id} (chunk ${i / CHUNK_SIZE + 1}, ${chunk.length} pairs) — skipping: ${msg}`,
           );
         }
       }
