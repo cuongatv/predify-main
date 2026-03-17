@@ -3,19 +3,24 @@ import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { PolymarketService } from '../integrations/polymarket/polymarket.service';
 import { MarketStoreService } from '../integrations/market-aggregator/market-store.service';
+import { UPSERT_CONCURRENCY } from './sync.constants';
 
 /*
  * PolymarketSyncProcessor
  * Queue: sync-polymarket
  *
- * Sync flow:
+ * Sync flow (streaming — each page upserted before next page is fetched):
+ *
  *   BullMQ dequeue
- *     └── PolymarketService.fetchEvents(100)
- *           └── MarketStoreService.upsertEvent() per event
- *                 └── upsert events + markets rows via onConflictDoUpdate
+ *     └── polymarketService.fetchAllEvents()   ← async generator, offset pagination
+ *           yields page[0] (≤300 events)
+ *             └── upsertEvent() × UPSERT_CONCURRENCY (Promise.allSettled chunks)
+ *           yields page[1]
+ *             └── upsertEvent() × UPSERT_CONCURRENCY
+ *           ... until last page (< 300 events) or MAX_PAGES=50
  *
  * Retry: 3× exponential backoff (configured on job by SyncSchedulerService)
- * Timeout: 60s (configured via BullMQ worker options)
+ * Concurrency: 1 worker, UPSERT_CONCURRENCY=10 events in parallel per chunk
  */
 @Processor('sync-polymarket', { concurrency: 1 })
 export class PolymarketSyncProcessor extends WorkerHost {
@@ -33,23 +38,37 @@ export class PolymarketSyncProcessor extends WorkerHost {
 
     let eventsCount = 0;
     let marketsCount = 0;
+    let pageIndex = 0;
 
     try {
-      const events = await this.polymarketService.fetchEvents(100);
-      this.logger.log(`Fetched ${events.length} events from Polymarket`);
+      for await (const page of this.polymarketService.fetchAllEvents()) {
+        this.logger.log(`Page ${++pageIndex}: processing ${page.length} events`);
 
-      for (const event of events) {
-        try {
-          const result = await this.marketStore.upsertEvent(event);
-          eventsCount++;
-          marketsCount += result.marketsCount;
-        } catch (error) {
-          this.logger.error(`Error storing Polymarket event ${event.externalId}:`, error);
-          // Continue processing other events — don't fail the whole job for one event
+        // Upsert events in concurrent chunks to avoid overwhelming the DB
+        for (let i = 0; i < page.length; i += UPSERT_CONCURRENCY) {
+          const chunk = page.slice(i, i + UPSERT_CONCURRENCY);
+          const results = await Promise.allSettled(
+            chunk.map((event) => this.marketStore.upsertEvent(event)),
+          );
+
+          for (let j = 0; j < results.length; j++) {
+            const result = results[j];
+            if (result.status === 'fulfilled') {
+              eventsCount++;
+              marketsCount += result.value.marketsCount;
+            } else {
+              this.logger.error(
+                `Error storing Polymarket event ${chunk[j].externalId}:`,
+                result.reason,
+              );
+            }
+          }
         }
       }
 
-      this.logger.log(`Polymarket sync complete: ${eventsCount} events, ${marketsCount} markets`);
+      this.logger.log(
+        `Polymarket sync complete: ${eventsCount} events, ${marketsCount} markets (${pageIndex} pages)`,
+      );
       return { events: eventsCount, markets: marketsCount };
     } catch (error) {
       this.logger.error('Polymarket sync failed:', error);

@@ -96,6 +96,51 @@ export class KalshiService {
   // ==========================================================================
 
   /**
+   * Fetch ALL active events from Kalshi via cursor-based pagination.
+   * Designed for full sync — bypasses the in-memory cache to ensure fresh data.
+   * Yields one page at a time so the caller can persist each page before fetching the next.
+   *
+   * Pagination flow:
+   *   cursor=undefined → yields page[0], receives cursor_1
+   *   cursor=cursor_1  → yields page[1], receives cursor_2
+   *   stops when: cursor is '' (empty string = last page) OR page count = MAX_PAGES
+   */
+  async *fetchAllEvents(): AsyncGenerator<TransformedEvent[]> {
+    const PAGE_SIZE = 200; // Kalshi max
+    const MAX_PAGES = 50;
+    let cursor: string | undefined = undefined;
+
+    for (let page = 0; page < MAX_PAGES; page++) {
+      this.logger.log(`fetchAllEvents: fetching page ${page + 1}${cursor ? ` (cursor=${cursor})` : ''}`);
+
+      const response = await this.kalshiApiService.getEventsPage({
+        limit: PAGE_SIZE,
+        status: 'open',
+        with_nested_markets: true,
+        cursor,
+      });
+
+      if (response.events.length === 0) break;
+
+      const transformed = response.events
+        .map((e) => this.transformEvent(e))
+        .filter((e): e is TransformedEvent => e !== null);
+
+      yield transformed;
+
+      // Empty cursor string means we've reached the last page
+      if (!response.cursor) break;
+      cursor = response.cursor;
+
+      if (page === MAX_PAGES - 1) {
+        this.logger.warn(
+          `fetchAllEvents: reached MAX_PAGES=${MAX_PAGES} — some events may not have been fetched`,
+        );
+      }
+    }
+  }
+
+  /**
    * Fetch all active events from Kalshi
    * This is the primary method for syncing data
    */

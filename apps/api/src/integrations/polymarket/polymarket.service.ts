@@ -30,6 +30,51 @@ export class PolymarketService {
   // ==========================================================================
 
   /**
+   * Fetch ALL active events from Polymarket via paginated offset loop.
+   * Designed for full sync — bypasses the in-memory cache to ensure fresh data.
+   * Yields one page at a time so the caller can persist each page before fetching the next.
+   *
+   * Pagination flow:
+   *   offset=0 → yields page[0] (up to PAGE_SIZE events)
+   *   offset=PAGE_SIZE → yields page[1]
+   *   stops when: response.length < PAGE_SIZE (last page) OR page count = MAX_PAGES
+   */
+  async *fetchAllEvents(): AsyncGenerator<TransformedEvent[]> {
+    const PAGE_SIZE = 300;
+    const MAX_PAGES = 50;
+
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const offset = page * PAGE_SIZE;
+      this.logger.log(`fetchAllEvents: fetching page ${page + 1} (offset=${offset})`);
+
+      const rawEvents = await this.polymarketApiService.listEvents({
+        limit: PAGE_SIZE,
+        offset,
+        active: true,
+        closed: false,
+        order: 'volume24hr',
+        ascending: false,
+      });
+
+      if (rawEvents.length === 0) break;
+
+      const transformed = rawEvents
+        .map((e) => this.transformEvent(e))
+        .filter((e): e is TransformedEvent => e !== null);
+
+      yield transformed;
+
+      if (rawEvents.length < PAGE_SIZE) break; // Last page — no need to fetch next
+
+      if (page === MAX_PAGES - 1) {
+        this.logger.warn(
+          `fetchAllEvents: reached MAX_PAGES=${MAX_PAGES} — some events may not have been fetched`,
+        );
+      }
+    }
+  }
+
+  /**
    * Fetch all active events from Polymarket
    * This is the primary method for syncing data
    */

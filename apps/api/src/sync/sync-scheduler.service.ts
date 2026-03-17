@@ -13,7 +13,7 @@ export class SyncSchedulerService {
     @InjectQueue('sync-kalshi') private readonly kalshiQueue: Queue,
   ) {}
 
-  @Cron(CronExpression.EVERY_5_MINUTES)
+  @Cron(CronExpression.EVERY_2_MINUTES)
   async triggerScheduledSync(): Promise<void> {
     this.logger.log('Cron tick: enqueuing sync jobs for all platforms');
     await Promise.all([

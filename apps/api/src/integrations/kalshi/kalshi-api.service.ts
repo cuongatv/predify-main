@@ -67,6 +67,21 @@ export class KalshiApiService {
   }
 
   /**
+   * Fetch a single page of events returning the full response including cursor.
+   * Use this for paginated full-sync; use getEvents() for simple single-page reads.
+   * @see https://docs.kalshi.com/api-reference/events/get-events
+   */
+  async getEventsPage(params?: Kalshi.ListEventsParams): Promise<Kalshi.ListEventsResponse> {
+    const response = await firstValueFrom(
+      this.httpService.get<Kalshi.ListEventsResponse>(`${this.baseUrl}/events`, {
+        timeout: 10000,
+        params,
+      })
+    );
+    return response.data;
+  }
+
+  /**
    * @see https://docs.kalshi.com/api-reference/events/get-event
    */
   async getEvent(ticker: string, params?: Kalshi.GetEventParams): Promise<Kalshi.Event | null> {

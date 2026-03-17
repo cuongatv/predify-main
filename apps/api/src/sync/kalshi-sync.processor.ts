@@ -3,18 +3,27 @@ import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { KalshiService } from '../integrations/kalshi/kalshi.service';
 import { MarketStoreService } from '../integrations/market-aggregator/market-store.service';
+import { UPSERT_CONCURRENCY } from './sync.constants';
 
 /*
  * KalshiSyncProcessor
  * Queue: sync-kalshi
  *
- * Sync flow:
+ * Sync flow (streaming — each page upserted before next page is fetched):
+ *
  *   BullMQ dequeue
- *     ├── KalshiService.fetchSeries() → MarketStoreService.upsertSeries() per series
- *     └── KalshiService.fetchEvents() → MarketStoreService.upsertEvent() per event
+ *     ├── kalshiService.fetchSeries()
+ *     │     └── upsertSeries() per series (sequential — small list)
+ *     │
+ *     └── kalshiService.fetchAllEvents()  ← async generator, cursor pagination
+ *           yields page[0] (≤200 events)
+ *             └── upsertEvent() × UPSERT_CONCURRENCY (Promise.allSettled chunks)
+ *           yields page[1] (cursor from page[0])
+ *             └── upsertEvent() × UPSERT_CONCURRENCY
+ *           ... until cursor='' (last page) or MAX_PAGES=50
  *
  * Retry: 3× exponential backoff
- * Timeout: 60s
+ * Concurrency: 1 worker, UPSERT_CONCURRENCY=10 events in parallel per chunk
  */
 @Processor('sync-kalshi', { concurrency: 1 })
 export class KalshiSyncProcessor extends WorkerHost {
@@ -33,9 +42,10 @@ export class KalshiSyncProcessor extends WorkerHost {
     let seriesCount = 0;
     let eventsCount = 0;
     let marketsCount = 0;
+    let pageIndex = 0;
 
     try {
-      // Step 1: Upsert series
+      // Step 1: Upsert series (Kalshi-specific hierarchy, small list, sequential is fine)
       const seriesList = await this.kalshiService.fetchSeries();
       for (const series of seriesList) {
         try {
@@ -46,19 +56,35 @@ export class KalshiSyncProcessor extends WorkerHost {
         }
       }
 
-      // Step 2: Upsert events + markets
-      const events = await this.kalshiService.fetchEvents();
-      for (const event of events) {
-        try {
-          const result = await this.marketStore.upsertEvent(event);
-          eventsCount++;
-          marketsCount += result.marketsCount;
-        } catch (error) {
-          this.logger.error(`Error storing Kalshi event ${event.externalId}:`, error);
+      // Step 2: Upsert events + markets via streaming pagination
+      for await (const page of this.kalshiService.fetchAllEvents()) {
+        this.logger.log(`Page ${++pageIndex}: processing ${page.length} events`);
+
+        // Upsert events in concurrent chunks to avoid overwhelming the DB
+        for (let i = 0; i < page.length; i += UPSERT_CONCURRENCY) {
+          const chunk = page.slice(i, i + UPSERT_CONCURRENCY);
+          const results = await Promise.allSettled(
+            chunk.map((event) => this.marketStore.upsertEvent(event)),
+          );
+
+          for (let j = 0; j < results.length; j++) {
+            const result = results[j];
+            if (result.status === 'fulfilled') {
+              eventsCount++;
+              marketsCount += result.value.marketsCount;
+            } else {
+              this.logger.error(
+                `Error storing Kalshi event ${chunk[j].externalId}:`,
+                result.reason,
+              );
+            }
+          }
         }
       }
 
-      this.logger.log(`Kalshi sync complete: ${seriesCount} series, ${eventsCount} events, ${marketsCount} markets`);
+      this.logger.log(
+        `Kalshi sync complete: ${seriesCount} series, ${eventsCount} events, ${marketsCount} markets (${pageIndex} pages)`,
+      );
       return { series: seriesCount, events: eventsCount, markets: marketsCount };
     } catch (error) {
       this.logger.error('Kalshi sync failed:', error);

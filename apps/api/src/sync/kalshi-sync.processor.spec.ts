@@ -69,6 +69,13 @@ const makeEvent = (id: string): TransformedEvent => ({
   ],
 });
 
+/** Helper: create a mock async generator yielding the given pages */
+async function* makePagedGenerator(pages: TransformedEvent[][]) {
+  for (const page of pages) {
+    yield page;
+  }
+}
+
 const mockJob = { id: 'test-job-kalshi-1' } as Job;
 
 describe('KalshiSyncProcessor', () => {
@@ -84,7 +91,7 @@ describe('KalshiSyncProcessor', () => {
           provide: KalshiService,
           useValue: {
             fetchSeries: jest.fn(),
-            fetchEvents: jest.fn(),
+            fetchAllEvents: jest.fn(),
           },
         },
         {
@@ -103,16 +110,16 @@ describe('KalshiSyncProcessor', () => {
   });
 
   describe('process()', () => {
-    it('happy path: upserts series and events, returns correct counts', async () => {
+    it('happy path: upserts series and events from a single page', async () => {
       const seriesList = [makeSeries('KXTEST'), makeSeries('KXOTHER')];
       const events = [makeEvent('KXTEST-A'), makeEvent('KXTEST-B')];
 
       kalshiService.fetchSeries.mockResolvedValue(seriesList);
-      kalshiService.fetchEvents.mockResolvedValue(events);
+      kalshiService.fetchAllEvents.mockReturnValue(makePagedGenerator([events]));
       marketStore.upsertSeries.mockResolvedValue('series-uuid');
       marketStore.upsertEvent
-        .mockResolvedValueOnce({ eventId: 'ev-a', marketsCount: 1, isNewEvent: true })
-        .mockResolvedValueOnce({ eventId: 'ev-b', marketsCount: 2, isNewEvent: false });
+        .mockResolvedValueOnce({ eventId: 'ev-a', marketsCount: 1 })
+        .mockResolvedValueOnce({ eventId: 'ev-b', marketsCount: 2 });
 
       const result = await processor.process(mockJob);
 
@@ -121,23 +128,40 @@ describe('KalshiSyncProcessor', () => {
       expect(result).toEqual({ series: 2, events: 2, markets: 3 });
     });
 
+    it('multi-page: processes events across 2 pages', async () => {
+      const seriesList = [makeSeries('KXTEST')];
+      const page1 = [makeEvent('KXTEST-A')];
+      const page2 = [makeEvent('KXTEST-B'), makeEvent('KXTEST-C')];
+
+      kalshiService.fetchSeries.mockResolvedValue(seriesList);
+      kalshiService.fetchAllEvents.mockReturnValue(makePagedGenerator([page1, page2]));
+      marketStore.upsertSeries.mockResolvedValue('series-uuid');
+      marketStore.upsertEvent
+        .mockResolvedValueOnce({ eventId: 'ev-a', marketsCount: 1 })
+        .mockResolvedValueOnce({ eventId: 'ev-b', marketsCount: 1 })
+        .mockResolvedValueOnce({ eventId: 'ev-c', marketsCount: 1 });
+
+      const result = await processor.process(mockJob);
+
+      expect(marketStore.upsertEvent).toHaveBeenCalledTimes(3);
+      expect(result).toEqual({ series: 1, events: 3, markets: 3 });
+    });
+
     it('series error continues: one upsertSeries throws, events still processed', async () => {
       const seriesList = [makeSeries('KXGOOD'), makeSeries('KXBAD')];
       const events = [makeEvent('KXGOOD-A')];
 
       kalshiService.fetchSeries.mockResolvedValue(seriesList);
-      kalshiService.fetchEvents.mockResolvedValue(events);
+      kalshiService.fetchAllEvents.mockReturnValue(makePagedGenerator([events]));
       marketStore.upsertSeries
         .mockResolvedValueOnce('series-uuid-good')
         .mockRejectedValueOnce(new Error('Series DB error'));
-      marketStore.upsertEvent.mockResolvedValue({ eventId: 'ev-a', marketsCount: 1, isNewEvent: true });
+      marketStore.upsertEvent.mockResolvedValue({ eventId: 'ev-a', marketsCount: 1 });
 
       const result = await processor.process(mockJob);
 
       expect(marketStore.upsertSeries).toHaveBeenCalledTimes(2);
-      // Only 1 series succeeded
-      expect(result.series).toBe(1);
-      // Events still processed
+      expect(result.series).toBe(1); // only 1 succeeded
       expect(result.events).toBe(1);
       expect(result.markets).toBe(1);
     });
