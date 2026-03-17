@@ -1,3 +1,15 @@
+# 2603.17.e8b8937 (2026-03-17)
+
+### 🩹 Fixes
+
+- **event-matcher:** chunk similarity cache inserts to avoid Postgres param limit ([e8b8937](https://github.com/baohoangstan/predify/commit/e8b8937))
+- **schema:** widen name columns from varchar(500) to text ([6a1d848](https://github.com/baohoangstan/predify/commit/6a1d848))
+
+### ❤️ Thank You
+
+- Bao Hoang
+- Claude Sonnet 4.6
+
 # 2603.17.7eac985 (2026-03-17)
 
 ### 🚀 Features
