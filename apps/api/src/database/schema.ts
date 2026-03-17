@@ -29,7 +29,7 @@ export const series = pgTable(
   {
     id: uuid('id').defaultRandom().primaryKey(),
     ticker: varchar('ticker', { length: 100 }).notNull().unique(),
-    name: varchar('name', { length: 500 }).notNull(),
+    name: text('name').notNull(),
     description: text('description'),
     category: varchar('category', { length: 100 }),
     metadata: jsonb('metadata'),
@@ -53,7 +53,7 @@ export const eventGroups = pgTable(
   'event_groups',
   {
     id: uuid('id').defaultRandom().primaryKey(),
-    name: varchar('name', { length: 500 }).notNull(),
+    name: text('name').notNull(),
     description: text('description'),
     category: varchar('category', { length: 100 }),
     slug: varchar('slug', { length: 255 }).unique(),
@@ -88,7 +88,7 @@ export const events = pgTable(
     eventGroupId: uuid('event_group_id').references(() => eventGroups.id, {
       onDelete: 'set null',
     }),
-    name: varchar('name', { length: 500 }).notNull(),
+    name: text('name').notNull(),
     description: text('description'),
     category: varchar('category', { length: 100 }),
     status: marketStatusEnum('status').default('active').notNull(),
@@ -134,7 +134,7 @@ export const markets = pgTable(
       .references(() => events.id, { onDelete: 'cascade' }),
     platform: platformEnum('platform').notNull(),
     externalId: varchar('external_id', { length: 255 }).notNull(),
-    name: varchar('name', { length: 500 }).notNull(),
+    name: text('name').notNull(),
     description: text('description'),
     question: text('question'),
     status: marketStatusEnum('status').default('active').notNull(),
