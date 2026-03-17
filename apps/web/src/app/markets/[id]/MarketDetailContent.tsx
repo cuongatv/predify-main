@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { formatVolume, formatDate } from '@/utils/format';
 import { notFound } from 'next/navigation';
 import { CrossPlatformDelta } from '@/components/markets/CrossPlatformDelta';
+import { ErrorState } from '@/components/ui/ErrorState';
 import type { OutcomeComparison, EventGroupEvent } from '@/hooks/useEventGroups';
 
 interface Props {
@@ -16,7 +17,7 @@ interface Props {
 }
 
 export function MarketDetailContent({ marketId }: Props) {
-  const { data: eventGroup, isLoading, error } = useEventGroup(marketId);
+  const { data: eventGroup, isLoading, error, refetch } = useEventGroup(marketId);
 
   if (error?.statusCode === 404) {
     notFound();
@@ -24,6 +25,18 @@ export function MarketDetailContent({ marketId }: Props) {
 
   if (isLoading) {
     return <MarketDetailSkeleton />;
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-16">
+        <ErrorState
+          title="Market unavailable"
+          message="This market is temporarily unavailable. Try again or come back shortly."
+          onRetry={() => refetch()}
+        />
+      </div>
+    );
   }
 
   if (!eventGroup) {
