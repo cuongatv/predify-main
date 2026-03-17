@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { Cron } from '@nestjs/schedule';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { SYNC_JOB_OPTIONS } from './sync.constants';
@@ -18,7 +18,7 @@ export class SyncSchedulerService {
   // Market Sync (every 2 minutes)
   // ==========================================================================
 
-  @Cron(CronExpression.EVERY_2_MINUTES)
+  @Cron('*/2 * * * *')
   async triggerScheduledSync(): Promise<void> {
     this.logger.log('Cron tick: enqueuing sync jobs for all platforms');
     await Promise.all([
