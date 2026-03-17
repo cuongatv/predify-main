@@ -2,8 +2,9 @@ import { Injectable, Inject, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DATABASE_CONNECTION } from '../../database';
 import { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { eq, ne, isNull, and, sql } from 'drizzle-orm';
+import { eq, ne, isNull, and, sql, inArray, gte } from 'drizzle-orm';
 import * as schema from '../../database/schema';
+import type { NewEventSimilarityCache } from '../../database/schema';
 import {
   calculateCombinedSimilarity,
   calculateOutcomesSimilarity,
@@ -73,11 +74,13 @@ export class EventMatcherService {
         )
       );
 
-    // Get outcomes for each candidate event
+    // Batch-load outcomes for all candidates in 1 query (fixes N+1)
+    const candidateIds = candidateEvents.map((c) => c.id);
+    const outcomesByEventId = await this.batchLoadOutcomes(candidateIds);
+
     const candidates: EventMatchCandidate[] = [];
 
     for (const candidate of candidateEvents) {
-      const outcomes = await this.getEventOutcomes(candidate.id);
       const eventForMatching: EventForMatching = {
         id: candidate.id,
         platform: candidate.platform,
@@ -86,7 +89,7 @@ export class EventMatcherService {
         category: candidate.category,
         endDate: candidate.endDate,
         eventGroupId: candidate.eventGroupId,
-        outcomes,
+        outcomes: outcomesByEventId.get(candidate.id) ?? [],
       };
 
       const similarity = this.calculateSimilarity(sourceEvent, eventForMatching);
@@ -272,12 +275,15 @@ export class EventMatcherService {
         )
       );
 
+    // Batch-load outcomes for eventsInGroups in 1 query (fixes N+1)
+    const groupedEventIds = eventsInGroups.map((e) => e.id);
+    const groupedOutcomes = await this.batchLoadOutcomes(groupedEventIds);
+
     // Check similarity against events in existing groups
     for (const groupedEvent of eventsInGroups) {
-      const outcomes = await this.getEventOutcomes(groupedEvent.id);
       const eventForMatching: EventForMatching = {
         ...groupedEvent,
-        outcomes,
+        outcomes: groupedOutcomes.get(groupedEvent.id) ?? [],
       };
 
       const similarity = this.calculateSimilarity(event, eventForMatching);
@@ -375,6 +381,160 @@ export class EventMatcherService {
   }
 
   /**
+   * Compute similarity scores for recently-updated events and write to event_similarity_cache.
+   * Only processes events updated within windowMinutes; ON CONFLICT DO NOTHING skips already-cached pairs.
+   * Uses bulk inserts per recent event to avoid 25k+ sequential DB calls.
+   *
+   * Incremental flow:
+   *   recent events (updated_at > now()-window)
+   *     └── for each: compare vs all active events on other platform
+   *           └── bulk INSERT event_similarity_cache ON CONFLICT DO NOTHING
+   *                 (canonical order: smaller UUID = event_a_id)
+   */
+  async runIncrementalMatching(
+    windowMinutes = 15
+  ): Promise<{ pairs: number; matches: number }> {
+    const cutoff = new Date(Date.now() - windowMinutes * 60 * 1000);
+
+    // 1. Find recently updated active events
+    const recentEvents = await this.db
+      .select({
+        id: schema.events.id,
+        platform: schema.events.platform,
+        name: schema.events.name,
+        description: schema.events.description,
+        category: schema.events.category,
+        endDate: schema.events.endDate,
+        eventGroupId: schema.events.eventGroupId,
+      })
+      .from(schema.events)
+      .where(
+        and(
+          eq(schema.events.status, 'active'),
+          gte(schema.events.updatedAt, cutoff),
+        )
+      );
+
+    if (recentEvents.length === 0) {
+      this.logger.log('runIncrementalMatching: no recently updated events');
+      return { pairs: 0, matches: 0 };
+    }
+
+    this.logger.log(
+      `runIncrementalMatching: ${recentEvents.length} recent events, window=${windowMinutes}min`
+    );
+
+    // 2. Load ALL active events from both platforms for comparison
+    const allActiveEvents = await this.db
+      .select({
+        id: schema.events.id,
+        platform: schema.events.platform,
+        name: schema.events.name,
+        description: schema.events.description,
+        category: schema.events.category,
+        endDate: schema.events.endDate,
+        eventGroupId: schema.events.eventGroupId,
+      })
+      .from(schema.events)
+      .where(eq(schema.events.status, 'active'));
+
+    // 3. Batch-load outcomes for all event IDs in 1 query
+    const allIds = [...new Set([
+      ...recentEvents.map((e) => e.id),
+      ...allActiveEvents.map((e) => e.id),
+    ])];
+    const outcomesByEventId = await this.batchLoadOutcomes(allIds);
+
+    // Group active events by platform for O(1) lookup
+    const byPlatform: Record<string, typeof allActiveEvents> = {
+      polymarket: allActiveEvents.filter((e) => e.platform === 'polymarket'),
+      kalshi: allActiveEvents.filter((e) => e.platform === 'kalshi'),
+    };
+
+    let pairsProcessed = 0;
+    let matchesFound = 0;
+
+    // 4. For each recent event, bulk-insert its similarity scores vs the other platform
+    for (const recentEvent of recentEvents) {
+      const otherPlatform = recentEvent.platform === 'polymarket' ? 'kalshi' : 'polymarket';
+      const candidates = byPlatform[otherPlatform];
+
+      if (!candidates || candidates.length === 0) continue;
+
+      const recentForMatching: EventForMatching = {
+        id: recentEvent.id,
+        platform: recentEvent.platform,
+        name: recentEvent.name,
+        description: recentEvent.description,
+        category: recentEvent.category,
+        endDate: recentEvent.endDate,
+        eventGroupId: recentEvent.eventGroupId,
+        outcomes: outcomesByEventId.get(recentEvent.id) ?? [],
+      };
+
+      const rows: NewEventSimilarityCache[] = [];
+
+      for (const candidate of candidates) {
+        const candidateForMatching: EventForMatching = {
+          id: candidate.id,
+          platform: candidate.platform,
+          name: candidate.name,
+          description: candidate.description,
+          category: candidate.category,
+          endDate: candidate.endDate,
+          eventGroupId: candidate.eventGroupId,
+          outcomes: outcomesByEventId.get(candidate.id) ?? [],
+        };
+
+        const similarity = this.calculateSimilarity(recentForMatching, candidateForMatching);
+
+        // Canonical ordering: smaller UUID = event_a_id (prevents duplicate pairs)
+        const [eventAId, eventBId] =
+          recentEvent.id < candidate.id
+            ? [recentEvent.id, candidate.id]
+            : [candidate.id, recentEvent.id];
+
+        const isMatch = similarity.overall >= this.config.similarityThreshold;
+
+        rows.push({
+          eventAId,
+          eventBId,
+          totalScore: similarity.overall.toFixed(4),
+          nameScore: similarity.breakdown.name.toFixed(4),
+          dateScore: similarity.breakdown.dateProximity.toFixed(4),
+          outcomesScore: similarity.breakdown.outcomes.toFixed(4),
+          categoryScore: similarity.breakdown.category.toFixed(4),
+          isMatch,
+        });
+
+        pairsProcessed++;
+        if (isMatch) matchesFound++;
+      }
+
+      // Bulk insert all rows for this recent event; FK violation wrapped per bulk insert
+      if (rows.length > 0) {
+        try {
+          await this.db
+            .insert(schema.eventSimilarityCache)
+            .values(rows)
+            .onConflictDoNothing();
+        } catch (error) {
+          // FK violation: one of the events was deleted between SELECT and INSERT
+          this.logger.error(
+            `Error inserting similarity cache for event ${recentEvent.id} (${rows.length} pairs) — skipping:`,
+            error,
+          );
+        }
+      }
+    }
+
+    this.logger.log(
+      `runIncrementalMatching complete: ${pairsProcessed} pairs scored, ${matchesFound} matches`
+    );
+    return { pairs: pairsProcessed, matches: matchesFound };
+  }
+
+  /**
    * Get event data prepared for matching
    */
   private async getEventForMatching(
@@ -401,7 +561,56 @@ export class EventMatcherService {
   }
 
   /**
-   * Get all unique outcomes for an event from its markets
+   * Batch-load outcomes for multiple events in a single DB query.
+   * Replaces N calls to getEventOutcomes() with 1 query.
+   * Returns a Map<eventId, string[]> — entries present for all requested IDs.
+   */
+  async batchLoadOutcomes(eventIds: string[]): Promise<Map<string, string[]>> {
+    if (eventIds.length === 0) return new Map();
+
+    const markets = await this.db
+      .select({
+        eventId: schema.markets.eventId,
+        platform: schema.markets.platform,
+        outcomes: schema.markets.outcomes,
+        yesSubTitle: schema.markets.yesSubTitle,
+        noSubTitle: schema.markets.noSubTitle,
+      })
+      .from(schema.markets)
+      .where(inArray(schema.markets.eventId, eventIds));
+
+    // Build outcome sets per event (Set maintains uniqueness, matching getEventOutcomes logic)
+    const setsPerEvent = new Map<string, Set<string>>();
+    for (const id of eventIds) {
+      setsPerEvent.set(id, new Set<string>());
+    }
+
+    for (const market of markets) {
+      const outcomeSet = setsPerEvent.get(market.eventId);
+      if (!outcomeSet) continue;
+
+      if (market.platform === 'polymarket') {
+        const marketOutcomes = market.outcomes as string[] | null;
+        if (marketOutcomes && Array.isArray(marketOutcomes)) {
+          marketOutcomes.forEach((o) => outcomeSet.add(o));
+        }
+      } else if (market.platform === 'kalshi') {
+        outcomeSet.add(market.yesSubTitle || 'Yes');
+        outcomeSet.add(market.noSubTitle || 'No');
+      }
+    }
+
+    const result = new Map<string, string[]>();
+    for (const [eventId, outcomeSet] of setsPerEvent) {
+      result.set(eventId, Array.from(outcomeSet));
+    }
+    return result;
+  }
+
+  /**
+   * Get all unique outcomes for an event from its markets.
+   * For single-event lookups (e.g., getEventForMatching).
+   * For bulk lookups, use batchLoadOutcomes() instead.
    * NOTE: Using market-level outcome data instead of contracts
    */
   private async getEventOutcomes(eventId: string): Promise<string[]> {

@@ -11,7 +11,12 @@ export class SyncSchedulerService {
   constructor(
     @InjectQueue('sync-polymarket') private readonly polymarketQueue: Queue,
     @InjectQueue('sync-kalshi') private readonly kalshiQueue: Queue,
+    @InjectQueue('event-maintenance') private readonly maintenanceQueue: Queue,
   ) {}
+
+  // ==========================================================================
+  // Market Sync (every 2 minutes)
+  // ==========================================================================
 
   @Cron(CronExpression.EVERY_2_MINUTES)
   async triggerScheduledSync(): Promise<void> {
@@ -34,5 +39,25 @@ export class SyncSchedulerService {
 
   async triggerAllSync(): Promise<void> {
     await Promise.all([this.triggerPolymarketSync(), this.triggerKalshiSync()]);
+  }
+
+  // ==========================================================================
+  // Maintenance: Stale Check (every 15 minutes)
+  // ==========================================================================
+
+  @Cron('*/15 * * * *')
+  async triggerStaleCheck(): Promise<void> {
+    this.logger.log('Cron tick: enqueuing stale-check job');
+    await this.maintenanceQueue.add('stale-check', {}, SYNC_JOB_OPTIONS);
+  }
+
+  // ==========================================================================
+  // Maintenance: Event Matching (every 10 minutes)
+  // ==========================================================================
+
+  @Cron('*/10 * * * *')
+  async triggerEventMatch(): Promise<void> {
+    this.logger.log('Cron tick: enqueuing event-match job');
+    await this.maintenanceQueue.add('event-match', {}, SYNC_JOB_OPTIONS);
   }
 }
