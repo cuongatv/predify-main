@@ -1,3 +1,14 @@
+# 2603.18.c9d0748 (2026-03-18)
+
+### 🩹 Fixes
+
+- **workers:** set lockDuration=5min on all BullMQ processors ([c9d0748](https://github.com/baohoangstan/predify/commit/c9d0748))
+
+### ❤️ Thank You
+
+- Bao Hoang
+- Claude Sonnet 4.6
+
 # 2603.17.e8b8937 (2026-03-17)
 
 ### 🩹 Fixes
