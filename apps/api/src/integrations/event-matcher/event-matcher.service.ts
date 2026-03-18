@@ -475,7 +475,19 @@ export class EventMatcherService {
 
       const rows: NewEventSimilarityCache[] = [];
 
-      for (const candidate of candidates) {
+      // Yield to the event loop every YIELD_EVERY candidates.
+      // calculateSimilarity() is pure synchronous CPU (Levenshtein + Jaccard).
+      // Without yields, 1,000 candidates × N recent events = seconds of blocked
+      // event loop → all HTTP requests queue up and time out.
+      const YIELD_EVERY = 50;
+
+      for (let ci = 0; ci < candidates.length; ci++) {
+        // Yield every YIELD_EVERY iterations so pending HTTP requests can be served
+        if (ci > 0 && ci % YIELD_EVERY === 0) {
+          await new Promise<void>((resolve) => setImmediate(resolve));
+        }
+
+        const candidate = candidates[ci];
         const candidateForMatching: EventForMatching = {
           id: candidate.id,
           platform: candidate.platform,

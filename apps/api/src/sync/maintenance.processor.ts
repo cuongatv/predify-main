@@ -23,8 +23,10 @@ import { WORKER_LOCK_DURATION_MS } from './sync.constants';
  *           ├── find events with updated_at > now()-15min     [1 query]
  *           ├── load all active events from other platform    [1 query]
  *           ├── batchLoadOutcomes(all IDs)                    [1 query]
- *           └── bulk INSERT event_similarity_cache
- *                 ON CONFLICT DO NOTHING  (per recent event)  [N inserts]
+ *           └── for each recent event:
+ *                 ├── Levenshtein+Jaccard vs each candidate   [CPU — yields every 50]
+ *                 └── bulk INSERT event_similarity_cache      [chunked, 500 rows each]
+ *                       ON CONFLICT DO NOTHING
  *
  *   group-promotion  (@Cron every 30 min)
  *     └── EventMatcherService.promoteMatchedPairs()
