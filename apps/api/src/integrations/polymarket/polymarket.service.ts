@@ -38,10 +38,13 @@ export class PolymarketService {
    *   offset=0 → yields page[0] (up to PAGE_SIZE events)
    *   offset=PAGE_SIZE → yields page[1]
    *   stops when: response.length < PAGE_SIZE (last page) OR page count = MAX_PAGES
+   *
+   * Sorted by volume24hr desc — first pages = highest-volume events.
+   * MAX_PAGES=4 yields ≤1,200 events (top by volume). Raise to recover more.
    */
   async *fetchAllEvents(): AsyncGenerator<TransformedEvent[]> {
     const PAGE_SIZE = 300;
-    const MAX_PAGES = 50;
+    const MAX_PAGES = 4; // ≤1,200 events — sorted volume24hr desc, so top events first
 
     for (let page = 0; page < MAX_PAGES; page++) {
       const offset = page * PAGE_SIZE;

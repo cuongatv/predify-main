@@ -20,7 +20,7 @@ import { UPSERT_CONCURRENCY, WORKER_LOCK_DURATION_MS } from './sync.constants';
  *             └── upsertEvent() × UPSERT_CONCURRENCY (Promise.allSettled chunks)
  *           yields page[1] (cursor from page[0])
  *             └── upsertEvent() × UPSERT_CONCURRENCY
- *           ... until cursor='' (last page) or MAX_PAGES=50
+ *           ... until cursor='' (last page) or MAX_PAGES=5 (~1,000 events)
  *
  * Retry: 3× exponential backoff
  * Concurrency: 1 worker, UPSERT_CONCURRENCY=10 events in parallel per chunk

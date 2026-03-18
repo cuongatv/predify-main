@@ -104,10 +104,12 @@ export class KalshiService {
    *   cursor=undefined → yields page[0], receives cursor_1
    *   cursor=cursor_1  → yields page[1], receives cursor_2
    *   stops when: cursor is '' (empty string = last page) OR page count = MAX_PAGES
+   *
+   * MAX_PAGES=5 yields ≤1,000 events. Raise to recover more of the catalogue.
    */
   async *fetchAllEvents(): AsyncGenerator<TransformedEvent[]> {
     const PAGE_SIZE = 200; // Kalshi max
-    const MAX_PAGES = 50;
+    const MAX_PAGES = 5; // ≤1,000 events. Raise to sync more.
     let cursor: string | undefined = undefined;
 
     for (let page = 0; page < MAX_PAGES; page++) {

@@ -17,7 +17,7 @@ import { UPSERT_CONCURRENCY, WORKER_LOCK_DURATION_MS } from './sync.constants';
  *             └── upsertEvent() × UPSERT_CONCURRENCY (Promise.allSettled chunks)
  *           yields page[1]
  *             └── upsertEvent() × UPSERT_CONCURRENCY
- *           ... until last page (< 300 events) or MAX_PAGES=50
+ *           ... until last page (< 300 events) or MAX_PAGES=4 (~1,200 events top by volume)
  *
  * Retry: 3× exponential backoff (configured on job by SyncSchedulerService)
  * Concurrency: 1 worker, UPSERT_CONCURRENCY=10 events in parallel per chunk
