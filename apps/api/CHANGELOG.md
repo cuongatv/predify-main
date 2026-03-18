@@ -1,3 +1,14 @@
+# 2603.18.04cd983 (2026-03-18)
+
+### 🔥 Performance
+
+- **sync:** cap sync to ~1,000 events per platform (down from 15,000) ([04cd983](https://github.com/baohoangstan/predify/commit/04cd983))
+
+### ❤️ Thank You
+
+- Bao Hoang
+- Claude Sonnet 4.6
+
 # 2603.18.c9d0748 (2026-03-18)
 
 ### 🩹 Fixes
