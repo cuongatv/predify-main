@@ -8,6 +8,7 @@ import { SyncSchedulerService } from './sync-scheduler.service';
 import { PolymarketSyncProcessor } from './polymarket-sync.processor';
 import { KalshiSyncProcessor } from './kalshi-sync.processor';
 import { MaintenanceProcessor } from './maintenance.processor';
+import { EventScoringProcessor } from './event-scoring.processor';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { MaintenanceProcessor } from './maintenance.processor';
       { name: 'sync-polymarket' },
       { name: 'sync-kalshi' },
       { name: 'event-maintenance' },
+      { name: 'event-scoring' },
     ),
     PolymarketModule,
     KalshiModule,
@@ -26,6 +28,7 @@ import { MaintenanceProcessor } from './maintenance.processor';
     PolymarketSyncProcessor,
     KalshiSyncProcessor,
     MaintenanceProcessor,
+    EventScoringProcessor,
   ],
   exports: [SyncSchedulerService],
 })

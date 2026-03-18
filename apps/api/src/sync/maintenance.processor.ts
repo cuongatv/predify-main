@@ -1,12 +1,13 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
-import { Job } from 'bullmq';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Job, Queue } from 'bullmq';
 import { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { and, ne, isNotNull, lt } from 'drizzle-orm';
 import * as schema from '../database/schema';
 import { DATABASE_CONNECTION } from '../database';
 import { EventMatcherService } from '../integrations/event-matcher/event-matcher.service';
-import { WORKER_LOCK_DURATION_MS } from './sync.constants';
+import { SYNC_JOB_OPTIONS, WORKER_LOCK_DURATION_MS } from './sync.constants';
 
 /*
  * MaintenanceProcessor
@@ -18,15 +19,11 @@ import { WORKER_LOCK_DURATION_MS } from './sync.constants';
  *     └── UPDATE events SET status='closed'
  *           WHERE status != 'closed' AND end_date IS NOT NULL AND end_date < now()
  *
- *   event-match      (@Cron every 10 min)
- *     └── EventMatcherService.runIncrementalMatching(15)
- *           ├── find events with updated_at > now()-15min     [1 query]
- *           ├── load all active events from other platform    [1 query]
- *           ├── batchLoadOutcomes(all IDs)                    [1 query]
- *           └── for each recent event:
- *                 ├── Levenshtein+Jaccard vs each candidate   [CPU — yields every 50]
- *                 └── bulk INSERT event_similarity_cache      [chunked, 500 rows each]
- *                       ON CONFLICT DO NOTHING
+ *   event-match      (@Cron every 10 min) — DISPATCH ONLY, runs fast
+ *     └── getRecentEventIds(15)             [1 query]
+ *           └── for each ID: scoringQueue.add('score-event', {eventId})
+ *                 jobId = "score-event-{eventId}" (BullMQ dedup)
+ *         → CPU scoring runs in event-scoring queue (EventScoringProcessor)
  *
  *   group-promotion  (@Cron every 30 min)
  *     └── EventMatcherService.promoteMatchedPairs()
@@ -39,8 +36,8 @@ import { WORKER_LOCK_DURATION_MS } from './sync.constants';
  *                 Case 4: both linked → skip (TODO-009: group merge)
  *
  * Retry: 3× exponential backoff (via SYNC_JOB_OPTIONS on enqueue)
- * Concurrency: 1 (sequential — DB-heavy operations)
- * Lock: 5 min (WORKER_LOCK_DURATION_MS) — jobs can take minutes at scale
+ * Concurrency: 1 (sequential — stale-check and group-promotion are DB-heavy)
+ * Lock: 5 min (WORKER_LOCK_DURATION_MS)
  */
 @Processor('event-maintenance', { concurrency: 1, lockDuration: WORKER_LOCK_DURATION_MS })
 export class MaintenanceProcessor extends WorkerHost {
@@ -50,6 +47,7 @@ export class MaintenanceProcessor extends WorkerHost {
     @Inject(DATABASE_CONNECTION)
     private readonly db: PostgresJsDatabase<typeof schema>,
     private readonly eventMatcherService: EventMatcherService,
+    @InjectQueue('event-scoring') private readonly scoringQueue: Queue,
   ) {
     super();
   }
@@ -59,7 +57,7 @@ export class MaintenanceProcessor extends WorkerHost {
       case 'stale-check':
         return this.runStaleCheck(job);
       case 'event-match':
-        return this.runEventMatch(job);
+        return this.runEventMatchDispatch(job);
       case 'group-promotion':
         return this.runGroupPromotion(job);
       default:
@@ -97,19 +95,33 @@ export class MaintenanceProcessor extends WorkerHost {
   }
 
   /**
-   * Compute similarity scores for recently-updated events and persist to cache.
-   * Runs every 10 minutes via cron; incremental — only processes events
-   * updated in the last 15 minutes to stay within job budget.
+   * Dispatch one score-event job per recently-updated event into event-scoring queue.
+   * Fast — only queries event IDs, then enqueues. CPU scoring runs in EventScoringProcessor.
+   * BullMQ dedup (jobId) prevents duplicate scoring if cron overlaps a slow run.
    */
-  private async runEventMatch(job: Job): Promise<{ pairs: number; matches: number }> {
-    this.logger.log(`Processing job ${job.id}: event-match`);
+  private async runEventMatchDispatch(job: Job): Promise<{ dispatched: number }> {
+    this.logger.log(`Processing job ${job.id}: event-match (dispatch)`);
 
-    const result = await this.eventMatcherService.runIncrementalMatching(15);
+    const eventIds = await this.eventMatcherService.getRecentEventIds(15);
 
-    this.logger.log(
-      `event-match complete: ${result.pairs} pairs scored, ${result.matches} matches found`,
-    );
-    return result;
+    if (eventIds.length === 0) {
+      this.logger.log('event-match: no recently updated events');
+      return { dispatched: 0 };
+    }
+
+    for (const eventId of eventIds) {
+      await this.scoringQueue.add(
+        'score-event',
+        { eventId },
+        {
+          ...SYNC_JOB_OPTIONS,
+          jobId: `score-event-${eventId}`, // dedup: skip if already queued/active
+        },
+      );
+    }
+
+    this.logger.log(`event-match: dispatched ${eventIds.length} score-event jobs`);
+    return { dispatched: eventIds.length };
   }
 
   /**

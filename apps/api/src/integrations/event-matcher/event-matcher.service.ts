@@ -382,23 +382,47 @@ export class EventMatcherService {
   }
 
   /**
-   * Compute similarity scores for recently-updated events and write to event_similarity_cache.
-   * Only processes events updated within windowMinutes; ON CONFLICT DO NOTHING skips already-cached pairs.
-   * Uses bulk inserts per recent event to avoid 25k+ sequential DB calls.
-   *
-   * Incremental flow:
-   *   recent events (updated_at > now()-window)
-   *     └── for each: compare vs all active events on other platform
-   *           └── bulk INSERT event_similarity_cache ON CONFLICT DO NOTHING
-   *                 (canonical order: smaller UUID = event_a_id)
+   * Returns IDs of active events updated within the last windowMinutes.
+   * Used by the event-match dispatcher to decide which events to score.
    */
-  async runIncrementalMatching(
-    windowMinutes = 15
-  ): Promise<{ pairs: number; matches: number }> {
+  async getRecentEventIds(windowMinutes = 15): Promise<string[]> {
     const cutoff = new Date(Date.now() - windowMinutes * 60 * 1000);
+    const events = await this.db
+      .select({ id: schema.events.id })
+      .from(schema.events)
+      .where(
+        and(
+          eq(schema.events.status, 'active'),
+          gte(schema.events.updatedAt, cutoff),
+        ),
+      );
+    return events.map((e) => e.id);
+  }
 
-    // 1. Find recently updated active events
-    const recentEvents = await this.db
+  /**
+   * Score one event against all active events on the other platform and write
+   * results to event_similarity_cache. Designed to run as a single BullMQ job
+   * so CPU work is naturally bounded and the event loop is free between jobs.
+   *
+   * Flow:
+   *   1. Load source event + all active candidates from the other platform  [2 queries]
+   *   2. batchLoadOutcomes for source + candidates                          [1 query]
+   *   3. calculateSimilarity() × N candidates                               [CPU]
+   *   4. bulk INSERT event_similarity_cache ON CONFLICT DO NOTHING          [chunked]
+   *      (canonical order: smaller UUID = event_a_id)
+   *
+   * Note: each job independently loads candidates (~1,000-row SELECT, fast).
+   * This avoids passing large payloads through Redis and keeps each job self-contained.
+   */
+  async scoreOneEvent(eventId: string): Promise<{ pairs: number; matches: number }> {
+    const event = await this.getEventForMatching(eventId);
+    if (!event) {
+      this.logger.warn(`scoreOneEvent: event ${eventId} not found — skipping`);
+      return { pairs: 0, matches: 0 };
+    }
+
+    const otherPlatform = event.platform === 'polymarket' ? 'kalshi' : 'polymarket';
+    const candidates = await this.db
       .select({
         id: schema.events.id,
         platform: schema.events.platform,
@@ -411,144 +435,120 @@ export class EventMatcherService {
       .from(schema.events)
       .where(
         and(
+          eq(schema.events.platform, otherPlatform),
           eq(schema.events.status, 'active'),
-          gte(schema.events.updatedAt, cutoff),
-        )
+        ),
       );
 
-    if (recentEvents.length === 0) {
+    if (candidates.length === 0) return { pairs: 0, matches: 0 };
+
+    const allIds = [eventId, ...candidates.map((c) => c.id)];
+    const outcomesByEventId = await this.batchLoadOutcomes(allIds);
+
+    const eventForMatching: EventForMatching = {
+      id: event.id,
+      platform: event.platform,
+      name: event.name,
+      description: event.description,
+      category: event.category,
+      endDate: event.endDate,
+      eventGroupId: event.eventGroupId,
+      outcomes: outcomesByEventId.get(eventId) ?? [],
+    };
+
+    const rows: NewEventSimilarityCache[] = [];
+    let pairs = 0;
+    let matches = 0;
+
+    for (const candidate of candidates) {
+      const candidateForMatching: EventForMatching = {
+        id: candidate.id,
+        platform: candidate.platform,
+        name: candidate.name,
+        description: candidate.description,
+        category: candidate.category,
+        endDate: candidate.endDate,
+        eventGroupId: candidate.eventGroupId,
+        outcomes: outcomesByEventId.get(candidate.id) ?? [],
+      };
+
+      const similarity = this.calculateSimilarity(eventForMatching, candidateForMatching);
+
+      // Canonical ordering: smaller UUID = event_a_id (prevents duplicate pairs)
+      const [eventAId, eventBId] =
+        event.id < candidate.id
+          ? [event.id, candidate.id]
+          : [candidate.id, event.id];
+
+      const isMatch = similarity.overall >= this.config.similarityThreshold;
+      rows.push({
+        eventAId,
+        eventBId,
+        totalScore: similarity.overall.toFixed(4),
+        nameScore: similarity.breakdown.name.toFixed(4),
+        dateScore: similarity.breakdown.dateProximity.toFixed(4),
+        outcomesScore: similarity.breakdown.outcomes.toFixed(4),
+        categoryScore: similarity.breakdown.category.toFixed(4),
+        isMatch,
+      });
+
+      pairs++;
+      if (isMatch) matches++;
+    }
+
+    // Chunked inserts: Postgres hard limit is 65535 parameters.
+    // 500 rows × 8 cols = 4,000 params — well within the limit.
+    const CHUNK_SIZE = 500;
+    for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+      const chunk = rows.slice(i, i + CHUNK_SIZE);
+      try {
+        await this.db
+          .insert(schema.eventSimilarityCache)
+          .values(chunk)
+          .onConflictDoNothing();
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        this.logger.error(
+          `scoreOneEvent: insert error for ${eventId} chunk ${Math.floor(i / CHUNK_SIZE) + 1} (${chunk.length} rows): ${msg}`,
+        );
+      }
+    }
+
+    this.logger.debug(`scoreOneEvent: ${eventId} → ${pairs} pairs, ${matches} matches`);
+    return { pairs, matches };
+  }
+
+  /**
+   * Score all recently-updated events inline (sequential, no BullMQ fan-out).
+   * Used for manual triggers and integration tests. Production path uses
+   * getRecentEventIds() + per-event score-event BullMQ jobs instead.
+   */
+  async runIncrementalMatching(
+    windowMinutes = 15,
+  ): Promise<{ pairs: number; matches: number }> {
+    const eventIds = await this.getRecentEventIds(windowMinutes);
+
+    if (eventIds.length === 0) {
       this.logger.log('runIncrementalMatching: no recently updated events');
       return { pairs: 0, matches: 0 };
     }
 
     this.logger.log(
-      `runIncrementalMatching: ${recentEvents.length} recent events, window=${windowMinutes}min`
+      `runIncrementalMatching: ${eventIds.length} recent events, window=${windowMinutes}min`,
     );
 
-    // 2. Load ALL active events from both platforms for comparison
-    const allActiveEvents = await this.db
-      .select({
-        id: schema.events.id,
-        platform: schema.events.platform,
-        name: schema.events.name,
-        description: schema.events.description,
-        category: schema.events.category,
-        endDate: schema.events.endDate,
-        eventGroupId: schema.events.eventGroupId,
-      })
-      .from(schema.events)
-      .where(eq(schema.events.status, 'active'));
-
-    // 3. Batch-load outcomes for all event IDs in 1 query
-    const allIds = [...new Set([
-      ...recentEvents.map((e) => e.id),
-      ...allActiveEvents.map((e) => e.id),
-    ])];
-    const outcomesByEventId = await this.batchLoadOutcomes(allIds);
-
-    // Group active events by platform for O(1) lookup
-    const byPlatform: Record<string, typeof allActiveEvents> = {
-      polymarket: allActiveEvents.filter((e) => e.platform === 'polymarket'),
-      kalshi: allActiveEvents.filter((e) => e.platform === 'kalshi'),
-    };
-
-    let pairsProcessed = 0;
-    let matchesFound = 0;
-
-    // 4. For each recent event, bulk-insert its similarity scores vs the other platform
-    for (const recentEvent of recentEvents) {
-      const otherPlatform = recentEvent.platform === 'polymarket' ? 'kalshi' : 'polymarket';
-      const candidates = byPlatform[otherPlatform];
-
-      if (!candidates || candidates.length === 0) continue;
-
-      const recentForMatching: EventForMatching = {
-        id: recentEvent.id,
-        platform: recentEvent.platform,
-        name: recentEvent.name,
-        description: recentEvent.description,
-        category: recentEvent.category,
-        endDate: recentEvent.endDate,
-        eventGroupId: recentEvent.eventGroupId,
-        outcomes: outcomesByEventId.get(recentEvent.id) ?? [],
-      };
-
-      const rows: NewEventSimilarityCache[] = [];
-
-      // Yield to the event loop every YIELD_EVERY candidates.
-      // calculateSimilarity() is pure synchronous CPU (Levenshtein + Jaccard).
-      // Without yields, 1,000 candidates × N recent events = seconds of blocked
-      // event loop → all HTTP requests queue up and time out.
-      const YIELD_EVERY = 50;
-
-      for (let ci = 0; ci < candidates.length; ci++) {
-        // Yield every YIELD_EVERY iterations so pending HTTP requests can be served
-        if (ci > 0 && ci % YIELD_EVERY === 0) {
-          await new Promise<void>((resolve) => setImmediate(resolve));
-        }
-
-        const candidate = candidates[ci];
-        const candidateForMatching: EventForMatching = {
-          id: candidate.id,
-          platform: candidate.platform,
-          name: candidate.name,
-          description: candidate.description,
-          category: candidate.category,
-          endDate: candidate.endDate,
-          eventGroupId: candidate.eventGroupId,
-          outcomes: outcomesByEventId.get(candidate.id) ?? [],
-        };
-
-        const similarity = this.calculateSimilarity(recentForMatching, candidateForMatching);
-
-        // Canonical ordering: smaller UUID = event_a_id (prevents duplicate pairs)
-        const [eventAId, eventBId] =
-          recentEvent.id < candidate.id
-            ? [recentEvent.id, candidate.id]
-            : [candidate.id, recentEvent.id];
-
-        const isMatch = similarity.overall >= this.config.similarityThreshold;
-
-        rows.push({
-          eventAId,
-          eventBId,
-          totalScore: similarity.overall.toFixed(4),
-          nameScore: similarity.breakdown.name.toFixed(4),
-          dateScore: similarity.breakdown.dateProximity.toFixed(4),
-          outcomesScore: similarity.breakdown.outcomes.toFixed(4),
-          categoryScore: similarity.breakdown.category.toFixed(4),
-          isMatch,
-        });
-
-        pairsProcessed++;
-        if (isMatch) matchesFound++;
-      }
-
-      // Bulk insert all rows for this recent event in chunks to stay under the
-      // Postgres 65535-parameter limit (8999 rows × 8 cols = 71992 params > limit).
-      // Chunk size 500: 500 × 8 = 4000 params — well within the limit.
-      const CHUNK_SIZE = 500;
-      for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
-        const chunk = rows.slice(i, i + CHUNK_SIZE);
-        try {
-          await this.db
-            .insert(schema.eventSimilarityCache)
-            .values(chunk)
-            .onConflictDoNothing();
-        } catch (error) {
-          // FK violation: one of the events was deleted between SELECT and INSERT
-          const msg = error instanceof Error ? error.message : String(error);
-          this.logger.error(
-            `Error inserting similarity cache for event ${recentEvent.id} (chunk ${i / CHUNK_SIZE + 1}, ${chunk.length} pairs) — skipping: ${msg}`,
-          );
-        }
-      }
+    let totalPairs = 0;
+    let totalMatches = 0;
+    for (const eventId of eventIds) {
+      const { pairs, matches } = await this.scoreOneEvent(eventId);
+      totalPairs += pairs;
+      totalMatches += matches;
     }
 
     this.logger.log(
-      `runIncrementalMatching complete: ${pairsProcessed} pairs scored, ${matchesFound} matches`
+      `runIncrementalMatching complete: ${totalPairs} pairs scored, ${totalMatches} matches`,
     );
-    return { pairs: pairsProcessed, matches: matchesFound };
+    return { pairs: totalPairs, matches: totalMatches };
   }
 
   /**
