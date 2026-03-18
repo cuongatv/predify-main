@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { KalshiService } from '../integrations/kalshi/kalshi.service';
 import { MarketStoreService } from '../integrations/market-aggregator/market-store.service';
-import { UPSERT_CONCURRENCY } from './sync.constants';
+import { UPSERT_CONCURRENCY, WORKER_LOCK_DURATION_MS } from './sync.constants';
 
 /*
  * KalshiSyncProcessor
@@ -25,7 +25,7 @@ import { UPSERT_CONCURRENCY } from './sync.constants';
  * Retry: 3× exponential backoff
  * Concurrency: 1 worker, UPSERT_CONCURRENCY=10 events in parallel per chunk
  */
-@Processor('sync-kalshi', { concurrency: 1 })
+@Processor('sync-kalshi', { concurrency: 1, lockDuration: WORKER_LOCK_DURATION_MS })
 export class KalshiSyncProcessor extends WorkerHost {
   private readonly logger = new Logger(KalshiSyncProcessor.name);
 

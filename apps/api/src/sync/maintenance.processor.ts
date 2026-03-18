@@ -6,6 +6,7 @@ import { and, ne, isNotNull, lt } from 'drizzle-orm';
 import * as schema from '../database/schema';
 import { DATABASE_CONNECTION } from '../database';
 import { EventMatcherService } from '../integrations/event-matcher/event-matcher.service';
+import { WORKER_LOCK_DURATION_MS } from './sync.constants';
 
 /*
  * MaintenanceProcessor
@@ -37,8 +38,9 @@ import { EventMatcherService } from '../integrations/event-matcher/event-matcher
  *
  * Retry: 3× exponential backoff (via SYNC_JOB_OPTIONS on enqueue)
  * Concurrency: 1 (sequential — DB-heavy operations)
+ * Lock: 5 min (WORKER_LOCK_DURATION_MS) — jobs can take minutes at scale
  */
-@Processor('event-maintenance', { concurrency: 1 })
+@Processor('event-maintenance', { concurrency: 1, lockDuration: WORKER_LOCK_DURATION_MS })
 export class MaintenanceProcessor extends WorkerHost {
   private readonly logger = new Logger(MaintenanceProcessor.name);
 

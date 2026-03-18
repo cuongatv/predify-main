@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { PolymarketService } from '../integrations/polymarket/polymarket.service';
 import { MarketStoreService } from '../integrations/market-aggregator/market-store.service';
-import { UPSERT_CONCURRENCY } from './sync.constants';
+import { UPSERT_CONCURRENCY, WORKER_LOCK_DURATION_MS } from './sync.constants';
 
 /*
  * PolymarketSyncProcessor
@@ -22,7 +22,7 @@ import { UPSERT_CONCURRENCY } from './sync.constants';
  * Retry: 3× exponential backoff (configured on job by SyncSchedulerService)
  * Concurrency: 1 worker, UPSERT_CONCURRENCY=10 events in parallel per chunk
  */
-@Processor('sync-polymarket', { concurrency: 1 })
+@Processor('sync-polymarket', { concurrency: 1, lockDuration: WORKER_LOCK_DURATION_MS })
 export class PolymarketSyncProcessor extends WorkerHost {
   private readonly logger = new Logger(PolymarketSyncProcessor.name);
 
