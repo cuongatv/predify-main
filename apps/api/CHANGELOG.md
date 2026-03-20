@@ -1,3 +1,24 @@
+# 2603.20.0dd4de2 (2026-03-20)
+
+### 🚀 Features
+
+- **sync:** separate API/cron/worker processes via PROCESS_TYPE env var ([0dd4de2](https://github.com/baohoangstan/predify/commit/0dd4de2))
+- **event-matcher:** fan-out similarity scoring to dedicated BullMQ queue ([699c5e8](https://github.com/baohoangstan/predify/commit/699c5e8))
+
+### 🩹 Fixes
+
+- **event-matcher:** yield to event loop every 50 candidates during similarity scoring ([715f49a](https://github.com/baohoangstan/predify/commit/715f49a))
+
+### 🔥 Performance
+
+- **sync:** cap sync to ~1,000 events per platform (down from 15,000) ([04cd983](https://github.com/baohoangstan/predify/commit/04cd983))
+
+### ❤️ Thank You
+
+- Bao Hoang
+- Claude Opus 4.6
+- Claude Sonnet 4.6
+
 # 2603.18.699c5e8 (2026-03-18)
 
 ### 🚀 Features
