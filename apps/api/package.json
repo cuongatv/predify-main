@@ -84,6 +84,28 @@
           ]
         }
       },
+      "serve-cron": {
+        "continuous": true,
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "PROCESS_TYPE=cron node dist/main.js",
+          "cwd": "apps/api"
+        },
+        "dependsOn": [
+          "build"
+        ]
+      },
+      "serve-worker": {
+        "continuous": true,
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "PROCESS_TYPE=worker node dist/main.js",
+          "cwd": "apps/api"
+        },
+        "dependsOn": [
+          "build"
+        ]
+      },
       "test": {
         "options": {
           "passWithNoTests": true

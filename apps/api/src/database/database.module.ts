@@ -17,7 +17,9 @@ export const DATABASE_CONNECTION = 'DATABASE_CONNECTION';
         if (!connectionString) {
           throw new Error('DATABASE_URL is not defined');
         }
-        const client = postgres(connectionString);
+        const client = postgres(connectionString, {
+          max: 20, // Default is 10; increased for BullMQ workers + HTTP server
+        });
         return drizzle(client, { schema });
       },
     },

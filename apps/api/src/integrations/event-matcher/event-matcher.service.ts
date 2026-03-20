@@ -460,7 +460,17 @@ export class EventMatcherService {
     let pairs = 0;
     let matches = 0;
 
-    for (const candidate of candidates) {
+    // Yield every 50 iterations so BullMQ lock-renewal heartbeats and other
+    // async work can run. Even in a separate worker process, long synchronous
+    // loops can delay lock renewal and cause BullMQ to consider the job stalled.
+    const YIELD_EVERY = 50;
+
+    for (let ci = 0; ci < candidates.length; ci++) {
+      if (ci > 0 && ci % YIELD_EVERY === 0) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
+
+      const candidate = candidates[ci];
       const candidateForMatching: EventForMatching = {
         id: candidate.id,
         platform: candidate.platform,

@@ -36,7 +36,7 @@ import { SyncModule } from '../sync/sync.module';
     EventGroupsModule,
     SeriesModule,
     IntegrationsModule,
-    SyncModule,
+    SyncModule.register(),
   ],
   controllers: [AppController],
   providers: [AppService],
