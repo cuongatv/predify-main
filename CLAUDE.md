@@ -452,6 +452,17 @@ Version format: `YYMM.DD.shortCommitSha` (e.g., `2603.21.f7f6b96`).
 
 The `release` script uses `--dockerVersionScheme=production --yes` to bypass interactive prompts.
 
+**Note:** `bun run release` only pushes the versioned tag. It does NOT update `latest`. After release, manually tag and push `latest`:
+
+```bash
+# Read the version that was just released
+VERSION=$(cat tmp/apps/api/.docker-version | sed 's/.*://')
+docker tag ghcr.io/baohoangstan/predify-api:$VERSION ghcr.io/baohoangstan/predify-api:latest
+docker tag ghcr.io/baohoangstan/predify-web:$VERSION ghcr.io/baohoangstan/predify-web:latest
+docker push ghcr.io/baohoangstan/predify-api:latest
+docker push ghcr.io/baohoangstan/predify-web:latest
+```
+
 ### 5. Deploy
 
 *Not yet implemented.* Target: AWS Lightsail with 3-process architecture (`api`, `cron`, `worker`) via `PROCESS_TYPE` env var.
