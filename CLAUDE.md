@@ -388,7 +388,73 @@ KALSHI_API_URL=https://api.kalshi.com
 3. Follow existing code style
 4. Update documentation as needed
 
-**Note**: This project does not include tests. Focus on clean, maintainable code and thorough code reviews.
+**Testing**: Backend has 73 passing tests across 11 suites (Jest). Frontend test infrastructure (Vitest + RTL) is planned (TODO-010).
+
+---
+
+## Ship & Release Flow
+
+Standard workflow for shipping changes to production. Run these steps in order:
+
+### 1. Commit & Push
+
+```bash
+git add <files>
+git commit -m "feat: description of changes"
+git push origin main
+```
+
+### 2. Database Migration (if schema changed)
+
+```bash
+bun run drizzle:push
+```
+
+**If `drizzle:push` fails with "Interactive prompts require a TTY terminal"** (common in non-interactive shells), run the migration SQL directly:
+
+```bash
+# Option A: Run migration file directly via psql
+psql "$DATABASE_URL" -f apps/api/src/database/migrations/<migration-file>.sql
+
+# Option B: Create a temp runner script
+cat > /tmp/run-migration.mjs << 'SCRIPT'
+import postgres from 'postgres';
+import { readFileSync } from 'fs';
+const sql = postgres(process.env.DATABASE_URL);
+const migration = readFileSync(process.argv[2], 'utf8');
+const clean = migration.replace(/--> statement-breakpoint/g, '');
+await sql.unsafe(clean);
+await sql.end();
+console.log('Migration applied');
+SCRIPT
+bun /tmp/run-migration.mjs apps/api/src/database/migrations/<migration-file>.sql
+```
+
+Migration files live in `apps/api/src/database/migrations/` with `--> statement-breakpoint` separators.
+
+### 3. Build Docker Containers
+
+```bash
+bun run build:docker
+```
+
+Builds both `api` and `web` images via Nx.
+
+### 4. Release to GHCR
+
+```bash
+bun run release
+```
+
+Publishes Docker images to `ghcr.io/baohoangstan/predify-api` and `ghcr.io/baohoangstan/predify-web`.
+
+Version format: `YYMM.DD.shortCommitSha` (e.g., `2603.21.f7f6b96`).
+
+The `release` script uses `--dockerVersionScheme=production --yes` to bypass interactive prompts.
+
+### 5. Deploy
+
+*Not yet implemented.* Target: AWS Lightsail with 3-process architecture (`api`, `cron`, `worker`) via `PROCESS_TYPE` env var.
 
 ---
 
