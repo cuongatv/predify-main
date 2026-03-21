@@ -1,3 +1,14 @@
+# 2603.21.f7f6b96 (2026-03-21)
+
+### 🚀 Features
+
+- **home:** Sprint 3 Home Page UI — categories table, YES/NO prices, card thumbnails ([f7f6b96](https://github.com/baohoangstan/predify/commit/f7f6b96))
+
+### ❤️ Thank You
+
+- Bao Hoang
+- Claude Opus 4.6
+
 # 2603.20.0dd4de2 (2026-03-20)
 
 This was a version bump only for web to align it with other projects, there were no code changes.
