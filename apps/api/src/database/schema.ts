@@ -10,6 +10,7 @@ import {
   uniqueIndex,
   pgEnum,
   boolean,
+  integer,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 
@@ -20,6 +21,30 @@ export const marketStatusEnum = pgEnum('market_status', [
   'closed',
   'resolved',
 ]);
+
+// ============================================================================
+// Categories table (curated filter categories with visibility + ordering)
+// ============================================================================
+export const categories = pgTable(
+  'categories',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    name: varchar('name', { length: 100 }).notNull().unique(),
+    slug: varchar('slug', { length: 100 }).notNull().unique(),
+    visible: boolean('visible').default(true).notNull(),
+    sortOrder: integer('sort_order').default(0).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index('categories_slug_idx').on(table.slug),
+    index('categories_visible_sort_idx').on(table.visible, table.sortOrder),
+  ]
+);
 
 // ============================================================================
 // Series table (Kalshi-only grouping)
@@ -232,6 +257,8 @@ export const eventSimilarityCache = pgTable(
 // Relations
 // ============================================================================
 
+export const categoriesRelations = relations(categories, ({}) => ({}));
+
 export const seriesRelations = relations(series, ({ many }) => ({
   events: many(events),
 }));
@@ -275,6 +302,10 @@ export const eventSimilarityCacheRelations = relations(eventSimilarityCache, ({ 
 // ============================================================================
 // Type exports for use in application
 // ============================================================================
+
+// Category
+export type Category = typeof categories.$inferSelect;
+export type NewCategory = typeof categories.$inferInsert;
 
 // Series
 export type Series = typeof series.$inferSelect;

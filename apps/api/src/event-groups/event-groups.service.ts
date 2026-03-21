@@ -506,23 +506,15 @@ export class EventGroupsService {
   }
 
   /**
-   * Get distinct categories
+   * Get curated categories (visible only, ordered by sort_order)
    */
   async getCategories(): Promise<string[]> {
     const rows = await this.db
-      .selectDistinct({ category: schema.eventGroups.category })
-      .from(schema.eventGroups)
-      .innerJoin(schema.events, eq(schema.events.eventGroupId, schema.eventGroups.id))
-      .innerJoin(schema.markets, eq(schema.markets.eventId, schema.events.id))
-      .where(
-        and(
-          isNotNull(schema.eventGroups.category),
-          eq(schema.markets.status, 'active'),
-          or(isNull(schema.events.endDate), gt(schema.events.endDate, sql`now()`))
-        )
-      )
-      .orderBy(schema.eventGroups.category);
-    return rows.map((r) => r.category!).filter(Boolean);
+      .select({ name: schema.categories.name })
+      .from(schema.categories)
+      .where(eq(schema.categories.visible, true))
+      .orderBy(asc(schema.categories.sortOrder));
+    return rows.map((r) => r.name);
   }
 
   /**

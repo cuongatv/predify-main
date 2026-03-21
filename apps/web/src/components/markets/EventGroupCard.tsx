@@ -1,8 +1,10 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { PlatformLogo } from './PlatformLogo';
 import { formatVolume, formatDate } from '@/utils/format';
 import type { EventGroupListItem } from '@/hooks/useEventGroups';
 
@@ -16,72 +18,85 @@ export function EventGroupCard({ eventGroup }: EventGroupCardProps) {
 
   return (
     <Link href={`/markets/${eventGroup.id}`} className="block">
-      <Card className="border border-border hover:border-primary/50 active:border-primary/70 transition-colors min-h-[100px]">
-        <CardContent className="p-4 md:p-5">
-          {/* Header with title and platform badges */}
-          <div className="flex items-start justify-between gap-3 mb-3 md:mb-4">
-            <h3 className="font-medium text-foreground line-clamp-2 flex-1 text-base md:text-sm leading-snug">
-              {eventGroup.name}
-            </h3>
-            <div className="flex gap-1 shrink-0">
+      <Card className="border border-border hover:border-primary/50 active:border-primary/70 transition-colors min-h-[100px] overflow-hidden">
+        <CardContent className="p-0">
+          {/* Thumbnail with platform badge overlay */}
+          <div className="relative w-full h-[80px] bg-muted/30">
+            {eventGroup.icon ? (
+              <Image
+                src={eventGroup.icon}
+                alt=""
+                fill
+                className="object-cover"
+                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center">
+                <span className="text-2xl text-muted-foreground/30">📊</span>
+              </div>
+            )}
+            {/* Platform badge overlay — top-right corner */}
+            <div className="absolute top-1.5 right-1.5 flex gap-0.5">
               {hasBothPlatforms ? (
-                <Badge
-                  variant="secondary"
-                  className="bg-gradient-to-r from-polymarket/10 to-kalshi/10 text-polymarket border-0 text-xs"
-                >
-                  Cross-Platform
-                </Badge>
+                <>
+                  <span className="bg-background/80 backdrop-blur-sm rounded p-0.5">
+                    <PlatformLogo platform="polymarket" size="sm" />
+                  </span>
+                  <span className="bg-background/80 backdrop-blur-sm rounded p-0.5">
+                    <PlatformLogo platform="kalshi" size="sm" />
+                  </span>
+                </>
               ) : (
-                eventGroup.platforms.map((p) => (
-                  <Badge
-                    key={p.platform}
-                    variant="secondary"
-                    className={
-                      p.platform === 'polymarket'
-                        ? 'bg-polymarket/10 text-polymarket border-0 text-xs'
-                        : 'bg-kalshi/10 text-kalshi border-0 text-xs'
-                    }
-                  >
-                    {p.platform === 'polymarket' ? 'Polymarket' : 'Kalshi'}
-                  </Badge>
+                platforms.map((p) => (
+                  <span key={p} className="bg-background/80 backdrop-blur-sm rounded p-0.5">
+                    <PlatformLogo platform={p as 'polymarket' | 'kalshi'} size="sm" />
+                  </span>
                 ))
               )}
             </div>
           </div>
 
-          {/* Stats row */}
-          <div className="flex items-center justify-between text-sm md:text-xs">
-            <div className="flex items-center gap-3 md:gap-4">
-              <div>
-                <span className="text-muted-foreground">Vol: </span>
-                <span className="font-medium text-foreground">
-                  {formatVolume(eventGroup.totalVolume)}
-                </span>
-              </div>
-              {eventGroup.endDate && (
+          {/* Content below thumbnail */}
+          <div className="p-4 md:p-5">
+            {/* Title */}
+            <h3 className="font-medium text-foreground line-clamp-2 flex-1 text-base md:text-sm leading-snug mb-3 md:mb-4">
+              {eventGroup.name}
+            </h3>
+
+            {/* Stats row */}
+            <div className="flex items-center justify-between text-sm md:text-xs">
+              <div className="flex items-center gap-3 md:gap-4">
                 <div>
-                  <span className="text-muted-foreground">Ends: </span>
+                  <span className="text-muted-foreground">Vol: </span>
                   <span className="font-medium text-foreground">
-                    {formatDate(eventGroup.endDate, 'short')}
+                    {formatVolume(eventGroup.totalVolume)}
                   </span>
                 </div>
-              )}
-              <div>
-                <span className="text-muted-foreground">Markets: </span>
-                <span className="font-medium text-foreground">
-                  {eventGroup.marketCount}
-                </span>
+                {eventGroup.endDate && (
+                  <div>
+                    <span className="text-muted-foreground">Ends: </span>
+                    <span className="font-medium text-foreground">
+                      {formatDate(eventGroup.endDate, 'short')}
+                    </span>
+                  </div>
+                )}
+                <div>
+                  <span className="text-muted-foreground">Markets: </span>
+                  <span className="font-medium text-foreground">
+                    {eventGroup.marketCount}
+                  </span>
+                </div>
               </div>
-            </div>
 
-            {eventGroup.category && (
-              <Badge
-                variant="outline"
-                className="text-xs shrink-0 h-6 md:h-5 px-2"
-              >
-                {eventGroup.category}
-              </Badge>
-            )}
+              {eventGroup.category && (
+                <Badge
+                  variant="outline"
+                  className="text-xs shrink-0 h-6 md:h-5 px-2"
+                >
+                  {eventGroup.category}
+                </Badge>
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>

@@ -11,7 +11,7 @@ import { PlatformBadge } from './PlatformLogo';
 import { formatVolume, formatCountdown, formatFullDateTime } from '@/utils/format';
 import { useFilterStore, type SortBy, type SortOrder, type VolumePeriod } from '@/stores/filter-store';
 import { cn } from '@/lib/utils';
-import { OutcomeRatioBar } from './OutcomeRatioBar';
+import { OutcomePrices } from './OutcomePrices';
 import type { EventGroupListItem } from '@/hooks/useEventGroups';
 
 interface EventGroupTableProps {
@@ -301,11 +301,11 @@ export function EventGroupTable({
                           </div>
                           <PlatformBadge platform={market.platform} />
                         </div>
-                        <div className="w-[190px]">
+                        <div className="w-[220px]">
                           {market.topOutcome ? (
-                            <OutcomeRatioBar topOutcome={market.topOutcome} />
+                            <OutcomePrices topOutcome={market.topOutcome} />
                           ) : (
-                            <span className="text-xs text-muted-foreground">-</span>
+                            <span className="text-xs text-muted-foreground">—</span>
                           )}
                         </div>
                         <div className="w-[100px] lg:w-[110px]">

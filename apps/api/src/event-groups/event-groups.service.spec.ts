@@ -210,6 +210,30 @@ describe('EventGroupsService', () => {
     });
   });
 
+  describe('getCategories()', () => {
+    it('returns visible categories ordered by sort_order', async () => {
+      const categoryRows = [
+        { name: 'Sports' },
+        { name: 'Politics' },
+        { name: 'Crypto' },
+      ];
+      mockDb.select.mockReturnValueOnce(makeSelectChain(categoryRows));
+
+      const result = await service.getCategories();
+
+      expect(result).toEqual(['Sports', 'Politics', 'Crypto']);
+      expect(mockDb.select).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns empty array when no visible categories exist', async () => {
+      mockDb.select.mockReturnValueOnce(makeSelectChain([]));
+
+      const result = await service.getCategories();
+
+      expect(result).toEqual([]);
+    });
+  });
+
   describe('findOne()', () => {
     it('throws NotFoundException when group does not exist', async () => {
       mockDb.query.eventGroups.findFirst.mockResolvedValue(null);
